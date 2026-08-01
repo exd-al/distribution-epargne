@@ -10,8 +10,8 @@
 // version du serveur. Les trois étapes sont donc enchaînées ici, et toutes idempotentes:
 // rejouer ce script ne produit ni doublon ni changement.
 //
-// Le seed n'en fait volontairement pas partie: il écrit 50 cabinets fictifs et n'a rien à
-// faire sur une instance de production.
+// Le seed et la purge n'en font volontairement pas partie: l'un écrit 50 cabinets fictifs,
+// l'autre vide le workspace. Ni l'un ni l'autre n'a sa place sur une instance de production.
 
 import { spawnSync } from 'node:child_process';
 

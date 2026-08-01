@@ -6,8 +6,9 @@ Durée cible 20 minutes, 8 temps. Les URLs sont celles de l'instance locale
 ## Avant la réunion
 
 - Serveur démarré (`npx twenty docker:start`), application synchronisée (`npx twenty apply .`),
-  seed passé (`npm run seed`), interface francisée (`npm run franciser`, puis un
-  redémarrage du serveur pour vider le cache des actions).
+  puis `npm run demo:reset` (purge des données de développement, seed, francisation).
+  Redémarrer le serveur ensuite: le cache des actions du menu de commandes et le nom du
+  workspace ne se rafraîchissent pas à chaud.
 - **Se connecter avant** et laisser les onglets ouverts: le premier chargement est lent.
 - Deux prérequis à trancher, voir la fin de ce document: licence Enterprise pour le
   cloisonnement, clé de modèle IA pour l'agent.
@@ -29,8 +30,8 @@ mensuel du SI de gestion, ingéré par l'application. On y revient au temps 8.
 http://localhost:2020/objects/companies?viewId=ea396be7-387b-4b00-88e3-210febea8a43
 
 50 cabinets, numéro ORIAS, segment, région, statut d'activité, encours, collecte YTD,
-inspecteur. Faire remarquer le filtre ORIAS en haut: le CRM contient d'autres comptes,
-seuls les distributeurs remontent ici.
+inspecteur. La vue filtre sur le numéro ORIAS: si l'instance héberge d'autres comptes
+que des distributeurs, seuls les cabinets remontent ici.
 
 Puis le kanban du cycle de vie, qui agrège la collecte par colonne:
 
@@ -101,7 +102,7 @@ pas par un tableur.
 ## 7. Le cloisonnement (3 min)
 
 Se reconnecter successivement avec un compte inspecteur puis avec le compte partenaire
-(Kai Bennett, rattaché au cabinet Kairos Gestion B
+(Kevin Vasseur, rattaché au cabinet Kairos Gestion B
 http://localhost:2020/object/company/f6c03039-b27b-4e9a-84ce-7aeb97aa036d).
 
 L'inspecteur ne voit que ses cabinets, leurs contrats, leurs encours et ses visites.

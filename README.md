@@ -53,15 +53,15 @@ manifeste par des dizaines d'erreurs `NOT_AVAILABLE` sur des champs système au 
 de la synchronisation, pas par un message de version.
 
 ```bash
-yarn install               # ou npm install
+npm install                # ou yarn install
 cp .env.example .env.local # renseigner TWENTY_API_URL et TWENTY_API_KEY
                            # (Paramètres -> MCP & APIs -> API -> Create API key)
 
-yarn deploy                # manifeste + francisation + cloisonnement
-yarn seed                  # jeu de démonstration, jamais en production
+npm run deploy             # manifeste + francisation + cloisonnement
+npm run seed               # jeu de démonstration, jamais en production
 ```
 
-`yarn deploy` enchaîne les trois étapes du déploiement et n'en oublie aucune:
+`npm run deploy` enchaîne les trois étapes du déploiement et n'en oublie aucune:
 
 | Étape | Ce qu'elle pose |
 |---|---|
@@ -69,21 +69,28 @@ yarn seed                  # jeu de démonstration, jamais en production
 | `franciser` | Langue, vocabulaire métier, noms des vues standard, menu de commandes |
 | `configure-rls` | Prédicats de cloisonnement inspecteur et partenaire |
 
-Les trois sont idempotentes: rejouer `yarn deploy` ne produit ni doublon ni changement.
+Les trois sont idempotentes: rejouer `npm run deploy` ne produit ni doublon ni changement.
 C'est aussi le test qui valide une montée de version.
 
 ```bash
-ENV_FILE=.env.prod yarn deploy   # cibler une autre instance
-yarn deploy --force              # autoriser les suppressions du plan
-yarn deploy --skip-rls           # instance sans licence Enterprise
+ENV_FILE=.env.prod npm run deploy   # cibler une autre instance
+npm run deploy -- --force           # autoriser les suppressions du plan
+npm run deploy -- --skip-rls        # instance sans licence Enterprise
 ```
 
 Sans `--force`, un plan comportant des suppressions attend une confirmation au clavier.
 C'est volontaire: une suppression d'objet ou de champ doit être un choix, pas un effet de
 bord d'un déploiement automatisé.
 
+`deploy` installe l'application, `demo:reset` (voir Remise à blanc) reconstruit les
+données. Le premier a sa place en production, le second jamais.
+
 Pour un serveur jetable: `npx twenty docker:start` lance une instance complète sur
 le port 2020. Pour une instance durable, voir le dépôt `distribution-epargne-infra`.
+
+Le seed affecte les inspecteurs régionaux et l'utilisateur partenaire parmi les membres
+existants du workspace, et affiche en fin d'exécution le cabinet rattaché au portail
+partenaire. Assignez ensuite les rôles dans Paramètres → Membres.
 
 ## Rapport à l'amont
 
@@ -104,7 +111,7 @@ officielle, et en tout dernier recours un fork avec une branche rebasée sur cha
 ## Ce que le manifeste ne transporte pas
 
 Chacun de ces points est une régression silencieuse possible après une montée de version.
-Les trois premiers sont rejoués par `yarn deploy`, les autres sont à vérifier à la main.
+Les trois premiers sont rejoués par `npm run deploy`, les autres sont à vérifier à la main.
 
 - **Langue et vocabulaire métier** — la langue est un réglage *par utilisateur*: rejouer
   aussi après chaque ajout de membre au workspace, pas seulement après un upgrade
@@ -116,13 +123,11 @@ Les trois premiers sont rejoués par `yarn deploy`, les autres sont à vérifier
   SDK 2.25, réglé dans l'interface, non rejoué à la réinstallation
 - **Actions du menu de commandes** — mises en cache par le serveur: redémarrer le conteneur
   après le premier passage de `franciser`, sinon les boutons restent en anglais
-- **Locale du processus serveur** — `LC_ALL=fr_FR.UTF-8` sur les conteneurs `server` et
-  `worker`, sinon l'axe du graphique de collecte affiche « January 2026 »
+- **Locale du processus serveur** — `LC_ALL` sur les conteneurs `server` et `worker`, sinon
+  l'axe du graphique de collecte affiche « January 2026 »
+- **Membres et nom du workspace** — posés par `src/scripts/purge-membres.sql`, en SQL parce
+  que les mutations correspondantes refusent une clé applicative
 - **Attribution des rôles aux membres** — manuelle, dans Paramètres → Membres
-
-Le seed affecte les inspecteurs régionaux et l'utilisateur partenaire parmi les membres
-existants du workspace, et affiche en fin d'exécution le cabinet rattaché au portail
-partenaire. Assignez ensuite les rôles dans Paramètres → Membres.
 
 ## Interface en français
 
@@ -151,6 +156,44 @@ conteneur avec `LC_ALL=fr-FR` corrige le point.
 
 Résidus connus, non corrigeables depuis l'application: quelques libellés d'accessibilité
 du panneau de navigation restent en anglais dans la version 2.25 du serveur.
+
+## Remise à blanc
+
+Le conteneur `twenty-app-dev` applique au premier démarrage le jeu de développement de
+Twenty: 649 entreprises, 1285 personnes, 1800 notes, 1800 tâches, 1005 membres, une page
+« Star History » et un compte de messagerie qui affiche une bannière de reconnexion sur
+tous les écrans. Rien de tout cela n'a sa place dans une démonstration.
+
+```bash
+docker exec -i twenty-app-dev sh -c \
+  'PGPASSWORD=twenty psql -U twenty -d default -h localhost' \
+  < src/scripts/purge-membres.sql   # une seule fois
+
+npm run demo:reset                  # purge + seed + francisation
+```
+
+`npm run purge` vide le workspace de tous ses enregistrements, ceux du seed de
+développement comme ceux de la verticale, puis `npm run seed` reconstruit le jeu de
+démonstration. Les métadonnées ne sont pas touchées: l'application reste installée, les
+identifiants de vues des URLs de DEMO.md restent valides. `--dry-run` compte sans rien
+supprimer, et le script refuse de tourner sans `--yes`.
+
+Le workspace n'est jamais supprimé. L'entrypoint de l'image rejoue
+`workspace:seed:dev` au démarrage si le workspace `20202020-1c25-...` a disparu:
+détruire la base ou le workspace ferait revenir les données de développement au
+redémarrage suivant.
+
+Deux opérations passent par SQL plutôt que par l'API, parce que les mutations
+correspondantes exigent une session utilisateur et refusent une clé applicative: la
+suppression des membres et des comptes connectés, et le renommage du workspace. C'est
+l'objet de `src/scripts/purge-membres.sql`, qui conserve huit membres (le compte de
+connexion, six inspecteurs régionaux, un partenaire CGP), que `npm run purge` renomme
+ensuite en français.
+
+Après la purge, penser à `npm run rls:configure` (les prédicats ne sont pas affectés,
+mais l'instance peut avoir été réinstallée entre temps) et à relancer les deux crons
+pour recalculer les statuts d'activité et les alertes de conformité. Sur une instance
+neuve, `npm run deploy` avant `npm run demo:reset` couvre le manifeste et les prédicats.
 
 ## Jeu de démonstration
 

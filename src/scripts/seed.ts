@@ -61,7 +61,11 @@ const main = async () => {
   }>(
     coreUrl,
     apiKey,
-    '{ workspaceMembers(first: 50) { edges { node { id name { firstName lastName } } } } }',
+    // Tri explicite: le dernier membre joue le partenaire CGP, il ne faut pas que ce
+    // rôle change d'une exécution à l'autre au gré de l'ordre par défaut.
+    `{ workspaceMembers(first: 50, orderBy: [{ name: { lastName: AscNullsLast } }]) {
+      edges { node { id name { firstName lastName } } }
+    } }`,
   );
 
   const membres = membresData.workspaceMembers.edges.map((edge) => edge.node);

@@ -18,10 +18,11 @@
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "deploy": "tsx src/scripts/deploy.ts",
     "seed": "tsx src/scripts/seed.ts",
-    "purge": "tsx src/scripts/purge.ts",
     "flux": "tsx src/scripts/push-flux-si.ts",
     "rls:configure": "tsx src/scripts/configure-rls.ts",
-    "franciser": "tsx src/scripts/franciser.ts"
+    "franciser": "tsx src/scripts/franciser.ts",
+    "purge": "tsx src/scripts/purge.ts",
+    "demo:reset": "npm run purge -- --yes && npm run seed && npm run franciser"
   },
   "dependencies": {
     "zod": "^4.1.11"

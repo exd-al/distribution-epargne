@@ -22,12 +22,12 @@ export const ROLE_INSPECTEUR_LABEL = 'Inspecteur régional';
 // l'inspecteur, ainsi que leurs contrats, encours et visites. Le référentiel produit
 // et les campagnes restent visibles de tous: ce sont des données de siège.
 // Les prédicats de cloisonnement ne passent pas par le manifeste, ils sont posés
-// par `yarn rls:configure` après l'installation.
+// par `npm run rls:configure` après l'installation.
 export default defineRole({
   universalIdentifier: ROLE_INSPECTEUR_ID,
   label: ROLE_INSPECTEUR_LABEL,
   description:
-    "Animation d'un portefeuille régional de cabinets. Accès limité aux cabinets dont l'utilisateur est l'inspecteur, et à leurs contrats, encours et visites. Lancer `yarn rls:configure` après installation pour poser les prédicats.",
+    "Animation d'un portefeuille régional de cabinets. Accès limité aux cabinets dont l'utilisateur est l'inspecteur, et à leurs contrats, encours et visites. Lancer `npm run rls:configure` après installation pour poser les prédicats.",
   icon: 'IconUserStar',
   canBeAssignedToUsers: true,
   canUpdateAllSettings: false,

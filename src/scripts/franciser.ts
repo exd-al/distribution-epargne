@@ -1,7 +1,7 @@
 // Passe l'instance en français: langue des utilisateurs, vocabulaire métier sur les
 // objets standard, et noms des vues standard.
 //
-//   yarn franciser
+//   npm run franciser
 //
 // Le serveur traduit tout seul les libellés des objets standard une fois la langue
 // réglée sur fr-FR: ce script ne renomme que ce que la traduction générique ne peut

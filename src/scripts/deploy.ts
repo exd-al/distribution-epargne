@@ -1,9 +1,9 @@
 // Déploiement complet de l'application sur une instance Twenty.
 //
-//   yarn deploy                          # cible ENV_FILE, défaut .env.local
-//   ENV_FILE=.env.prod yarn deploy
-//   yarn deploy -- --force               # autorise les suppressions du plan
-//   yarn deploy -- --skip-rls            # instance sans licence Enterprise
+//   npm run deploy                          # cible ENV_FILE, défaut .env.local
+//   ENV_FILE=.env.prod npm run deploy
+//   npm run deploy -- --force               # autorise les suppressions du plan
+//   npm run deploy -- --skip-rls            # instance sans licence Enterprise
 //
 // Le manifeste d'application ne transporte pas tout: la langue, le vocabulaire métier et
 // les prédicats de cloisonnement vivent en base et sont réinitialisables par une montée de

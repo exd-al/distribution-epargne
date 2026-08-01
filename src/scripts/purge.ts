@@ -1,8 +1,8 @@
 // Vide le workspace de tous ses enregistrements, ceux du seed de développement de Twenty
 // comme ceux de la verticale, pour repartir d'une base propre avant une démonstration.
 //
-//   yarn purge -- --dry-run   # compte sans rien supprimer
-//   yarn purge -- --yes       # exécute
+//   npm run purge -- --dry-run   # compte sans rien supprimer
+//   npm run purge -- --yes       # exécute
 //
 // Le workspace n'est jamais supprimé: l'entrypoint de l'image twenty-app-dev rejoue
 // `workspace:seed:dev` au démarrage si le workspace 20202020-1c25-... a disparu. On le

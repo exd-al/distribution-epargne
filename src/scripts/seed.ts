@@ -3,8 +3,8 @@
 // et les mutations sont appelées avec `upsert: true`. Rejouer le script met à jour
 // les enregistrements existants au lieu d'en créer de nouveaux.
 //
-//   yarn twenty dev        # synchronise le manifeste
-//   yarn seed
+//   npx twenty dev        # synchronise le manifeste
+//   npm run seed
 //
 // Les inspecteurs régionaux et les utilisateurs partenaires sont tirés des membres
 // existants du workspace. Pour la démonstration du cloisonnement, invitez au moins

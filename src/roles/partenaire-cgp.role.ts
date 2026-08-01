@@ -21,7 +21,7 @@ export default defineRole({
   universalIdentifier: ROLE_PARTENAIRE_ID,
   label: ROLE_PARTENAIRE_LABEL,
   description:
-    "Portail partenaire en lecture seule. Le cabinet ne voit que sa propre fiche, ses contrats et ses encours. Lancer `yarn rls:configure` après installation pour poser les prédicats.",
+    "Portail partenaire en lecture seule. Le cabinet ne voit que sa propre fiche, ses contrats et ses encours. Lancer `npm run rls:configure` après installation pour poser les prédicats.",
   icon: 'IconUserShield',
   canBeAssignedToUsers: true,
   canUpdateAllSettings: false,

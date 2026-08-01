@@ -2,8 +2,9 @@ import { CoreApiClient } from 'twenty-client-sdk/core';
 import { defineLogicFunction } from 'twenty-sdk/define';
 
 import { fetchAllRecords } from './utils/fetch-all-records';
+import { nombreDepuisVariable } from './utils/variables-application';
 
-const PREAVIS_JOURS = 60;
+const PREAVIS_JOURS_DEFAUT = 60;
 
 type HabilitationRecord = {
   id: string;
@@ -12,7 +13,11 @@ type HabilitationRecord = {
   statut?: string | null;
 };
 
-const statutAttendu = (dateExpiration: string, aujourdhui: Date): string => {
+export const statutAttendu = (
+  dateExpiration: string,
+  aujourdhui: Date,
+  preavisJours: number,
+): string => {
   const expiration = new Date(`${dateExpiration}T00:00:00.000Z`);
   const joursRestants = Math.floor(
     (expiration.getTime() - aujourdhui.getTime()) / 86_400_000,
@@ -22,7 +27,7 @@ const statutAttendu = (dateExpiration: string, aujourdhui: Date): string => {
     return 'EXPIREE';
   }
 
-  return joursRestants <= PREAVIS_JOURS ? 'A_RENOUVELER' : 'VALIDE';
+  return joursRestants <= preavisJours ? 'A_RENOUVELER' : 'VALIDE';
 };
 
 // Balayage quotidien du registre de conformité. Le statut d'une habilitation est une
@@ -31,6 +36,10 @@ const statutAttendu = (dateExpiration: string, aujourdhui: Date): string => {
 export const handler = async (): Promise<Record<string, unknown>> => {
   const client = new CoreApiClient();
   const aujourdhui = new Date();
+  const preavisJours = nombreDepuisVariable(
+    'PREAVIS_CONFORMITE_JOURS',
+    PREAVIS_JOURS_DEFAUT,
+  );
 
   const habilitations = await fetchAllRecords<HabilitationRecord>({
     client,
@@ -43,7 +52,10 @@ export const handler = async (): Promise<Record<string, unknown>> => {
       return false;
     }
 
-    return statutAttendu(habilitation.dateExpiration, aujourdhui) !== habilitation.statut;
+    return (
+      statutAttendu(habilitation.dateExpiration, aujourdhui, preavisJours) !==
+      habilitation.statut
+    );
   });
 
   for (const habilitation of aCorriger) {
@@ -55,6 +67,7 @@ export const handler = async (): Promise<Record<string, unknown>> => {
             statut: statutAttendu(
               habilitation.dateExpiration as string,
               aujourdhui,
+              preavisJours,
             ),
           },
         },

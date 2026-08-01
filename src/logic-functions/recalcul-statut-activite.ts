@@ -2,8 +2,9 @@ import { CoreApiClient } from 'twenty-client-sdk/core';
 import { defineLogicFunction } from 'twenty-sdk/define';
 
 import { fetchAllRecords } from './utils/fetch-all-records';
+import { nombreDepuisVariable } from './utils/variables-application';
 
-const SEUIL_DORMANCE_JOURS = 90;
+const SEUIL_DORMANCE_JOURS_DEFAUT = 90;
 
 type Montant = { amountMicros?: number | null } | null;
 
@@ -28,12 +29,43 @@ const euros = (valeur: number) => ({
   currencyCode: 'EUR',
 });
 
+// Un cabinet en cours d'agrément le reste tant qu'il n'a pas produit.
+export const calculerStatutActivite = ({
+  statutActuel,
+  collecte12Mois,
+  joursDepuisContact,
+  seuilDormanceJours,
+}: {
+  statutActuel: string | null | undefined;
+  collecte12Mois: number;
+  joursDepuisContact: number;
+  seuilDormanceJours: number;
+}): string => {
+  if (statutActuel === 'EN_AGREMENT' && collecte12Mois === 0) {
+    return 'EN_AGREMENT';
+  }
+
+  if (collecte12Mois < 0) {
+    return 'DECOLLECTE';
+  }
+
+  if (collecte12Mois === 0 || joursDepuisContact > seuilDormanceJours) {
+    return 'DORMANT';
+  }
+
+  return 'ACTIF';
+};
+
 // Le statut d'activité d'un cabinet est une lecture de ses douze derniers mois de
 // collecte, pas une étiquette posée à la main. Ce recalcul quotidien est ce qui rend
 // la vue "Cabinets à relancer" utilisable sans entretien.
 export const handler = async (): Promise<Record<string, unknown>> => {
   const client = new CoreApiClient();
   const aujourdhui = new Date();
+  const seuilDormanceJours = nombreDepuisVariable(
+    'SEUIL_DORMANCE_JOURS',
+    SEUIL_DORMANCE_JOURS_DEFAUT,
+  );
   const debutAnnee = `${aujourdhui.getUTCFullYear()}-01-01`;
   const douzeMois = new Date(aujourdhui);
   douzeMois.setUTCMonth(douzeMois.getUTCMonth() - 12);
@@ -99,7 +131,6 @@ export const handler = async (): Promise<Record<string, unknown>> => {
       continue;
     }
 
-    // Un cabinet en cours d'agrément le reste tant qu'il n'a pas produit.
     const joursDepuisContact = cabinet.dateDernierContact
       ? Math.floor(
           (aujourdhui.getTime() -
@@ -108,14 +139,12 @@ export const handler = async (): Promise<Record<string, unknown>> => {
         )
       : Number.POSITIVE_INFINITY;
 
-    const statutActivite =
-      cabinet.statutActivite === 'EN_AGREMENT' && agregat.collecte12Mois === 0
-        ? 'EN_AGREMENT'
-        : agregat.collecte12Mois < 0
-          ? 'DECOLLECTE'
-          : agregat.collecte12Mois === 0 || joursDepuisContact > SEUIL_DORMANCE_JOURS
-            ? 'DORMANT'
-            : 'ACTIF';
+    const statutActivite = calculerStatutActivite({
+      statutActuel: cabinet.statutActivite,
+      collecte12Mois: agregat.collecte12Mois,
+      joursDepuisContact,
+      seuilDormanceJours,
+    });
 
     await client.mutation({
       updateCompany: {

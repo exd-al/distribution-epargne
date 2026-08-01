@@ -2,7 +2,7 @@
 // et Partenaire CGP. Idempotent, à relancer après chaque (ré)installation: le manifeste
 // d'application ne transporte pas les prédicats, seul l'API metadata les accepte.
 //
-//   yarn rls:configure
+//   npm run rls:configure
 //
 // Le prédicat est toujours de la forme "le champ relation X vaut le membre courant":
 // operand IS, value nulle, et workspaceMemberFieldMetadataId qui injecte l'utilisateur

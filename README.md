@@ -53,7 +53,7 @@ manifeste par des dizaines d'erreurs `NOT_AVAILABLE` sur des champs système au 
 de la synchronisation, pas par un message de version.
 
 ```bash
-npm install                # ou yarn install
+npm install
 cp .env.example .env.local # renseigner TWENTY_API_URL et TWENTY_API_KEY
                            # (Paramètres -> MCP & APIs -> API -> Create API key)
 

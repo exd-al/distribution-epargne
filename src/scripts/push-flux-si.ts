@@ -2,8 +2,8 @@
 // Sert de démonstration du raccordement: on poste une extraction, le tableau de bord
 // bouge en direct sans que personne n'ait saisi quoi que ce soit dans le CRM.
 //
-//   yarn flux                    # mois en cours, tous les cabinets
-//   yarn flux -- --mois 2026-06  # un mois précis
+//   npm run flux                    # mois en cours, tous les cabinets
+//   npm run flux -- --mois 2026-06  # un mois précis
 //
 // L'API attend un tableau `lignes` de {numeroOrias, mois, codeProduit, collecteBrute,
 // rachats, encoursFinMois}. Un fichier CSV réel se convertirait ici même.

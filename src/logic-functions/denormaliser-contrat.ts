@@ -47,7 +47,9 @@ export const perimetreContratCgp = (
   partenaireUserId: texteOuNull(cabinet?.partenaireUserId),
 });
 
-const lireCabinet = async (
+// Exporté: les quatre objets du self-service CGP se cloisonnent exactement comme un
+// contrat CGP, par le triplet que le cabinet porte déjà.
+export const lireCabinet = async (
   api: CoreApiClient,
   cabinetId: string,
 ): Promise<CabinetPerimetre | null> => {

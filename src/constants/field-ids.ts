@@ -459,3 +459,16 @@ export const MEMBER_HABILITATIONS_DEPOSEES =
   'ca1ac0e0-0000-4000-8000-000000000026';
 export const MEMBER_HABILITATIONS_PARTENAIRE =
   'ca1ac0e0-0000-4000-8000-000000000027';
+
+// Pivots de cloisonnement de la convention et de la participation. Le rôle Partenaire
+// écrit sur la participation et lit sa convention: sans champ porté par la ligne, aucun
+// prédicat ne peut les ramener à leur cabinet et les deux objets restaient visibles de
+// tous les partenaires.
+export const CONVENTION_PARTENAIRE_USER =
+  'ca1ac001-0000-4000-8000-000000000009';
+export const PARTICIPATION_PARTENAIRE_USER =
+  'ca1ac007-0000-4000-8000-000000000006';
+export const MEMBER_CONVENTIONS_PARTENAIRE =
+  'ca1ac0e0-0000-4000-8000-000000000028';
+export const MEMBER_PARTICIPATIONS_PARTENAIRE =
+  'ca1ac0e0-0000-4000-8000-000000000029';

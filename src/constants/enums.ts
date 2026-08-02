@@ -24,6 +24,7 @@ export const TYPES_HABILITATION = [
   'RC_PRO',
   'DDA',
   'LCB_FT',
+  'PRODUIT',
 ] as const;
 export const STATUTS_HABILITATION = [
   'VALIDE',

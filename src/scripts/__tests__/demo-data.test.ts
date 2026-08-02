@@ -264,6 +264,34 @@ describe('self-service CGP', () => {
     expect(statuts.has('SUSPENDUE')).toBe(true);
   });
 
+  // Le siège partenaire de la démonstration porte le cabinet d'indice 1. Sans matière
+  // rattachée à ce cabinet, l'espace CGP et les vues « Mes ... » s'ouvrent vides.
+  it('donne de la matière au cabinet qui porte le siège partenaire', () => {
+    const cabinetPartenaire = cabinets[1].key;
+
+    expect(
+      demandes.filter((demande) => demande.cabinetKey === cabinetPartenaire).length,
+    ).toBeGreaterThanOrEqual(4);
+    expect(
+      sollicitations.filter(
+        (sollicitation) => sollicitation.cabinetKey === cabinetPartenaire,
+      ).length,
+    ).toBeGreaterThanOrEqual(10);
+    expect(
+      retrocessions.filter(
+        (retrocession) => retrocession.cabinetKey === cabinetPartenaire,
+      ).length,
+    ).toBeGreaterThanOrEqual(12);
+  });
+
+  it('remplit le message rendu au cabinet sur les demandes en attente de complément', () => {
+    demandes
+      .filter((demande) => demande.statut === 'COMPLEMENT_REQUIS')
+      .forEach((demande) => {
+        expect(demande.messageAuCabinet.length).toBeGreaterThan(0);
+      });
+  });
+
   it("n'attribue jamais deux fois la même clé ni la même référence", () => {
     const cles = [
       ...demandes.map((e) => e.key),

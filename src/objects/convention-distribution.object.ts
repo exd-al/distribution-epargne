@@ -16,6 +16,8 @@ import {
   CONVENTION_REFERENCE,
   CONVENTION_STATUT,
   CONVENTION_TAUX_RETROCESSION,
+  CONVENTION_PARTENAIRE_USER,
+  MEMBER_CONVENTIONS_PARTENAIRE,
 } from 'src/constants/field-ids';
 import { CONVENTION_OBJECT_ID } from 'src/constants/universal-identifiers';
 
@@ -106,6 +108,22 @@ export default defineObject({
         { value: 'SUSPENDUE', label: 'Suspendue', color: 'orange' },
         { value: 'RESILIEE', label: 'Résiliée', color: 'red' },
       ]),
+    },
+    {
+      universalIdentifier: CONVENTION_PARTENAIRE_USER,
+      type: FieldType.RELATION,
+      name: 'partenaireUser',
+      label: 'Utilisateur partenaire',
+      icon: 'IconUserShield',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier:
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workspaceMember.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: MEMBER_CONVENTIONS_PARTENAIRE,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'partenaireUserId',
+      },
     },
   ],
 });

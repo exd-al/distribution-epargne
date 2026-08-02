@@ -144,8 +144,13 @@ const main = async () => {
   );
   const remunerations = buildRemunerations(objectifs, collaborateurs);
 
-  const demandes = buildDemandes(cabinets);
-  const sollicitations = buildSollicitations(cabinets, campagnes);
+  const demandes = buildDemandes(cabinets, cabinetPartenaireIndex);
+  const sollicitations = buildSollicitations(
+    cabinets,
+    campagnes,
+    48,
+    cabinetPartenaireIndex,
+  );
   const retrocessions = buildRetrocessions(encours, cabinets);
 
   const inspecteurPourCabinet = (index: number) =>
@@ -239,6 +244,7 @@ const main = async () => {
       tauxRetrocession: convention.tauxRetrocession,
       gammesAutorisees: convention.gammes,
       statut: convention.statut,
+      partenaireUserId: partenaireUserPourCabinet(convention.cabinetKey),
     })),
   );
 
@@ -361,6 +367,7 @@ const main = async () => {
       cabinetId: stableId(participation.cabinetKey),
       statutInscription: participation.statut,
       collecte90j: euros(participation.collecte90j),
+      partenaireUserId: partenaireUserPourCabinet(participation.cabinetKey),
     })),
   );
 
@@ -745,6 +752,37 @@ const main = async () => {
         cabinetIndexParKey.get(retrocession.cabinetKey) ?? 0,
       ),
     })),
+  );
+
+  // Chaque inspecteur porte ses régions. Sans ce périmètre, le prédicat régional du
+  // groupe OR du rôle Inspecteur est silencieusement retiré par le serveur et
+  // l'affectation automatique d'une demande n'a plus personne à désigner.
+  const regionsParInspecteur = new Map<string, string[]>();
+
+  REGIONS.forEach((region, index) => {
+    const inspecteur = inspecteurs[index % inspecteurs.length];
+    const regions = regionsParInspecteur.get(inspecteur.id) ?? [];
+
+    regionsParInspecteur.set(inspecteur.id, [...regions, region.value]);
+  });
+
+  for (const [membreId, regions] of regionsParInspecteur) {
+    await coreFetch(
+      coreUrl,
+      apiKey,
+      `mutation Perimetre($id: UUID!, $data: WorkspaceMemberUpdateInput!) {
+        updateWorkspaceMember(id: $id, data: $data) { id }
+      }`,
+      { id: membreId, data: { perimetreRegions: regions } },
+    );
+  }
+
+  console.log(
+    `[seed] ${regionsParInspecteur.size} inspecteur(s) régionaux, périmètres: ${[
+      ...regionsParInspecteur.values(),
+    ]
+      .map((regions) => regions.join('+'))
+      .join(', ')}`,
   );
 
   // Les trois personas du réseau salarié. Sans leurs codes de périmètre, le serveur

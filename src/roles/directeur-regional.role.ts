@@ -13,11 +13,15 @@ import {
   COLLABORATEUR_REGION,
   COMPANY_REGION,
   CONTRAT_REGION,
+  DEMANDE_REGION,
   ENCOURS_REGION,
   ENTRETIEN_REGION,
+  HABILITATION_REGION,
   MEMBER_PERIMETRE_REGIONS,
   OBJECTIF_REGION,
   REMUNERATION_REGION,
+  RETROCESSION_REGION,
+  SOLLICITATION_REGION,
   OPPORTUNITE_REGION,
 } from 'src/constants/field-ids';
 import {
@@ -29,12 +33,15 @@ import {
   COLLABORATEUR_OBJECT_ID,
   CONTRAT_OBJECT_ID,
   CONVENTION_OBJECT_ID,
+  DEMANDE_OBJECT_ID,
   ENCOURS_MENSUEL_OBJECT_ID,
   ENTRETIEN_OBJECT_ID,
   HABILITATION_OBJECT_ID,
   PARTICIPATION_OBJECT_ID,
   PRODUIT_OBJECT_ID,
+  RETROCESSION_OBJECT_ID,
   ROLE_DIRECTEUR_REGIONAL_ID,
+  SOLLICITATION_OBJECT_ID,
 } from 'src/constants/universal-identifiers';
 
 export const ROLE_DIRECTEUR_REGIONAL_LABEL = 'Directeur régional';
@@ -46,11 +53,12 @@ export const ROLE_DIRECTEUR_REGIONAL_LABEL = 'Directeur régional';
 // se comporte en appartenance, ce qui donne la couverture multi-régions sans le parcours
 // d'organigramme que les prédicats ne savent pas faire.
 //
-// Deux absences volontaires. Les visites ne portent pas de région: les inclure sans
-// prédicat exposerait tout le réseau CGP, les inclure exigerait de dénormaliser la région
-// sur la visite, ce qui n'est pas fait tant que le besoin n'est pas confirmé. Les
-// conventions et habilitations n'en portent pas non plus, mais elles n'existent que
-// rattachées à un cabinet, lui-même déjà hors périmètre.
+// Une absence volontaire. Les visites ne portent pas de région: les inclure sans prédicat
+// exposerait tout le réseau CGP, et les cloisonner exigerait de dénormaliser la région sur
+// la visite, ce qui n'est pas fait tant que le besoin n'est pas confirmé. Les conventions
+// n'en portent pas non plus, mais elles n'existent que rattachées à un cabinet, lui-même
+// déjà hors périmètre. L'habilitation, elle, porte désormais sa région depuis le
+// self-service CGP: elle est cloisonnée comme les autres.
 export default defineRole({
   universalIdentifier: ROLE_DIRECTEUR_REGIONAL_ID,
   label: ROLE_DIRECTEUR_REGIONAL_LABEL,
@@ -171,6 +179,27 @@ export default defineRole({
       canSoftDeleteObjectRecords: false,
       canDestroyObjectRecords: false,
     },
+    {
+      objectUniversalIdentifier: DEMANDE_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
+    {
+      objectUniversalIdentifier: SOLLICITATION_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
+    {
+      objectUniversalIdentifier: RETROCESSION_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
   ],
   rowLevelPermissionPredicates: [
     predicatPerimetre({
@@ -233,6 +262,30 @@ export default defineRole({
       universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 10),
       objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
       fieldUniversalIdentifier: REMUNERATION_REGION,
+      perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 11),
+      objectUniversalIdentifier: DEMANDE_OBJECT_ID,
+      fieldUniversalIdentifier: DEMANDE_REGION,
+      perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 12),
+      objectUniversalIdentifier: SOLLICITATION_OBJECT_ID,
+      fieldUniversalIdentifier: SOLLICITATION_REGION,
+      perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 13),
+      objectUniversalIdentifier: RETROCESSION_OBJECT_ID,
+      fieldUniversalIdentifier: RETROCESSION_REGION,
+      perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 14),
+      objectUniversalIdentifier: HABILITATION_OBJECT_ID,
+      fieldUniversalIdentifier: HABILITATION_REGION,
       perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
     }),
   ],

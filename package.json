@@ -21,7 +21,8 @@
     "franciser": "tsx src/scripts/franciser.ts",
     "purge": "tsx src/scripts/purge.ts",
     "demo:reset": "npm run purge -- --yes && npm run seed && npm run franciser",
-    "cloisonnement:verifier": "tsx src/scripts/verifier-cloisonnement.ts"
+    "cloisonnement:verifier": "tsx src/scripts/verifier-cloisonnement.ts",
+    "secret": "tsx src/scripts/definir-secret.ts"
   },
   "dependencies": {
     "zod": "^4.1.11"

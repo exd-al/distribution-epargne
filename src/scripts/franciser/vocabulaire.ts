@@ -249,6 +249,16 @@ export const COMMANDES: Record<string, TraductionCommande> = {
 
 // Un second passage relit des libellés déjà traduits: sans cet index, chaque entrée
 // francisée serait comptée comme une nouveauté amont.
-export const LIBELLES_TRADUITS = new Set(
-  Object.values(COMMANDES).map((traduction) => traduction.label),
-);
+// Les actions posées par l'application sont écrites en français dès le manifeste: sans
+// cette liste elles gonfleraient le compteur de nouveautés amont, qui est le canari des
+// montées de version et ne doit signaler que ce qui vient réellement de Twenty.
+const LIBELLES_APPLICATION = [
+  'Nouvelle demande',
+  'Nouvelle sollicitation',
+  'Déposer une pièce de conformité',
+];
+
+export const LIBELLES_TRADUITS = new Set([
+  ...Object.values(COMMANDES).map((traduction) => traduction.label),
+  ...LIBELLES_APPLICATION,
+]);

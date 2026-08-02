@@ -1610,7 +1610,10 @@ const MOTIFS_REFUS: Record<string, string> = {
 // une demande d'agrément arrive d'un cabinet que l'assureur ne connaît pas encore, et
 // c'est précisément ce cas que la route publique doit savoir traiter sans créer de
 // `company` prématurément.
-export const buildDemandes = (cabinets: CabinetSeed[]): DemandeSeed[] => {
+export const buildDemandes = (
+  cabinets: CabinetSeed[],
+  cabinetPartenaireIndex = 1,
+): DemandeSeed[] => {
   const random = createRandom(707071);
   const statuts: DemandeSeed['statut'][] = [
     'RECUE',
@@ -1634,7 +1637,12 @@ export const buildDemandes = (cabinets: CabinetSeed[]): DemandeSeed[] => {
     const statut = statuts[index % statuts.length];
     const typeDemande = types[index % types.length];
     const estProspect = typeDemande === 'AGREMENT';
-    const cabinet = cabinets[(index * 7) % cabinets.length];
+    // Une demande sur six est rattachée au cabinet qui porte le siège partenaire de la
+    // démonstration: sans elles, l'espace CGP et la vue « Mes demandes » sont vides.
+    const cabinet =
+      !estProspect && index % 6 === 1
+        ? cabinets[cabinetPartenaireIndex]
+        : cabinets[(index * 7) % cabinets.length];
     const raisonSociale = estProspect
       ? `${RAISONS_SOCIALES_PROSPECT[index % RAISONS_SOCIALES_PROSPECT.length]} ${index}`
       : cabinet.nom;
@@ -1736,6 +1744,7 @@ export const buildSollicitations = (
   cabinets: CabinetSeed[],
   campagnes: CampagneSeed[],
   slaHeures = 48,
+  cabinetPartenaireIndex = 1,
 ): SollicitationSeed[] => {
   const random = createRandom(313373);
   const types: SollicitationSeed['typeSollicitation'][] = [
@@ -1755,7 +1764,8 @@ export const buildSollicitations = (
   const actifs = cabinets.filter((cabinet) => cabinet.statutActivite !== 'EN_AGREMENT');
 
   return Array.from({ length: 120 }, (_, index) => {
-    const cabinet = actifs[index % actifs.length];
+    const cabinet =
+      index % 8 === 3 ? cabinets[cabinetPartenaireIndex] : actifs[index % actifs.length];
     const typeSollicitation = types[index % types.length];
     const statut = statuts[Math.floor(index / 5) % statuts.length];
     const resolue = statut === 'RESOLUE' || statut === 'CLOTUREE';

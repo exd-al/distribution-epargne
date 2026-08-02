@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    name: Lint, types et tests unitaires
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+
+  integration:
+    name: Synchronisation sur un serveur éphémère
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Épinglée à un SHA, pas à @main: une action amont mouvante réintroduirait
+      # exactement le couplage que l'extraction de ce dépôt visait à supprimer.
+      # Le tag serveur suit la ligne KNOWN-GOOD de COMPATIBILITE.md.
+      - id: twenty
+        uses: twentyhq/twenty/.github/actions/spawn-twenty-app-dev-test@868ae4cbfd1eca4c8a325ee8c8b5b7757bd56475
+        with:
+          twenty-version: v2.25.1
+
+      - run: npm ci
+
+      - name: Déclarer le serveur éphémère
+        run: >
+          npx twenty remote:add
+          --url ${{ steps.twenty.outputs.server-url }}
+          --api-key ${{ steps.twenty.outputs.api-key }}
+          --as ci
+
+      - name: Installer l'application
+        run: npx twenty apply . -r ci --force
+
+      # Le test qui compte: une seconde synchronisation ne doit rien avoir à faire.
+      # Un plan non vide ici veut dire que le manifeste n'est pas idempotent, et donc
+      # qu'une réinstallation en production produirait des changements non voulus.
+      - name: Vérifier l'idempotence du manifeste
+        run: |
+          npx twenty plan -r ci | tee plan.txt
+          grep -q "0 to add, 0 to change, 0 to destroy" plan.txt
+
+      - name: Écrire l'environnement des scripts
+        run: |
+          printf 'TWENTY_API_URL=%s\nTWENTY_API_KEY=%s\n' \
+            "${{ steps.twenty.outputs.server-url }}" \
+            "${{ steps.twenty.outputs.api-key }}" > .env.ci
+
+      # --strict fait échouer la francisation au moindre libellé standard inconnu.
+      # C'est le canari des montées de version de Twenty.
+      - name: Franciser
+        run: ENV_FILE=.env.ci npm run franciser -- --strict
+
+      - name: Jeu de démonstration
+        run: ENV_FILE=.env.ci npm run seed
+
+      - name: Journaux du serveur en cas d'échec
+        if: failure()
+        run: docker logs twenty-app-dev-test 2>&1 | tail -100

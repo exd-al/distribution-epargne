@@ -86,6 +86,39 @@ depuis la fiche collaborateur, qui n'en porte qu'une: la synchronisation ramène
 périmètre à cette seule région. Le cas se règle aujourd'hui à la main sur le membre, et
 proprement en passant `regionCommerciale` du collaborateur en multi-select.
 
+### Objectifs et rémunération variable
+
+`objectif` porte la cible **et** le réalisé, par conseiller, agence, région ou réseau.
+Twenty n'ayant ni champ formule ni rollup, un taux d'atteinte calculé à l'affichage ne
+remonterait dans aucun agrégat, aucun tri, aucun kanban et aucune alerte: il est donc
+matérialisé chaque nuit par `recalcul-objectifs`, avec l'écart et le statut.
+
+Les cibles sont saisies, jamais calculées. Le réalisé, lui, dépend du niveau:
+
+| Niveau | Source du réalisé |
+|---|---|
+| Conseiller | ses contrats, à leur date d'effet |
+| Agence, région, réseau | la table d'encours mensuels |
+
+Cette asymétrie n'est pas un choix esthétique: la table d'encours est alimentée par le SI
+de gestion au grain de l'agence et du mois, sans matricule. La production individuelle
+n'y existe pas. Et un objectif portant sur l'encours prend la dernière photo de la
+période, pas la somme des mois: un stock ne s'additionne pas.
+
+La rémunération variable est un objet distinct, parce que son cycle de vie l'est aussi
+(simulée, validée par les ressources humaines, payée) et qu'une part validée ne doit
+jamais être recalculée sous peine de réécrire un montant déjà communiqué. Le seuil de
+déclenchement et le plafond sont des variables d'application, réglables sans redéploiement.
+Le responsable d'agence voit le taux d'atteinte de son équipe mais pas les montants, par
+permission de champ.
+
+**Limite connue.** Un filtre de widget n'est pas exprimable depuis le manifeste en
+SDK 2.25: le serveur refuse d'y résoudre un identifiant universel de champ. Or un objectif
+de conseiller, celui de son agence et celui de sa région portent la même production. Le
+tableau de bord ne peut donc pas isoler un niveau, et s'en tient au comparatif entre
+niveaux, ce qui reste juste. Le détail par agence et par conseiller passe par les vues,
+qui acceptent des filtres.
+
 ## Fiche cabinet
 
 Les champs applicatifs sont injectés dans le panneau latéral standard, et un onglet

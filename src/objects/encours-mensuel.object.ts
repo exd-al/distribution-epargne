@@ -8,14 +8,21 @@ import {
 
 import { buildOptions } from 'src/constants/build-options';
 import {
+  AGENCE_ENCOURS_MENSUELS,
+  COLLABORATEUR_ENCOURS_MENSUELS,
   COMPANY_ENCOURS_MENSUELS,
+  ENCOURS_AGENCE,
   ENCOURS_CABINET,
+  ENCOURS_CANAL,
+  ENCOURS_CODE_AGENCE,
+  ENCOURS_COLLABORATEUR,
   ENCOURS_COLLECTE_BRUTE,
   ENCOURS_COLLECTE_NETTE,
   ENCOURS_FAMILLE,
   ENCOURS_FIN_MOIS,
   ENCOURS_INSPECTEUR,
   ENCOURS_LIBELLE,
+  ENCOURS_MATRICULE_CONSEILLER,
   ENCOURS_MOIS,
   ENCOURS_PARTENAIRE_USER,
   ENCOURS_PRODUIT,
@@ -26,6 +33,8 @@ import {
   PRODUIT_ENCOURS_MENSUELS,
 } from 'src/constants/field-ids';
 import {
+  AGENCE_OBJECT_ID,
+  COLLABORATEUR_OBJECT_ID,
   ENCOURS_MENSUEL_OBJECT_ID,
   PRODUIT_OBJECT_ID,
   REGIONS,
@@ -180,6 +189,67 @@ export default defineObject({
         onDelete: OnDeleteAction.SET_NULL,
         joinColumnName: 'partenaireUserId',
       },
+    },
+    {
+      // La table de faits reste unique pour les deux réseaux: le tableau de bord
+      // existant les couvre alors sans refonte, en filtrant sur ce canal.
+      universalIdentifier: ENCOURS_CANAL,
+      type: FieldType.SELECT,
+      name: 'canalDistribution',
+      label: 'Canal de distribution',
+      icon: 'IconRoute',
+      defaultValue: "'CGP'",
+      options: buildOptions(ENCOURS_CANAL, [
+        { value: 'CGP', label: 'Réseau CGP', color: 'blue' },
+        { value: 'SALARIE', label: 'Réseau salarié', color: 'green' },
+      ]),
+    },
+    {
+      universalIdentifier: ENCOURS_AGENCE,
+      type: FieldType.RELATION,
+      name: 'agence',
+      label: 'Agence',
+      icon: 'IconBuildingStore',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier: AGENCE_OBJECT_ID,
+      relationTargetFieldMetadataUniversalIdentifier: AGENCE_ENCOURS_MENSUELS,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'agenceId',
+      },
+    },
+    {
+      universalIdentifier: ENCOURS_COLLABORATEUR,
+      type: FieldType.RELATION,
+      name: 'collaborateur',
+      label: 'Collaborateur',
+      icon: 'IconUserCog',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier: COLLABORATEUR_OBJECT_ID,
+      relationTargetFieldMetadataUniversalIdentifier:
+        COLLABORATEUR_ENCOURS_MENSUELS,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'collaborateurId',
+      },
+    },
+    {
+      universalIdentifier: ENCOURS_CODE_AGENCE,
+      type: FieldType.TEXT,
+      name: 'codeAgence',
+      label: 'Code agence',
+      icon: 'IconHash',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: ENCOURS_MATRICULE_CONSEILLER,
+      type: FieldType.TEXT,
+      name: 'matriculeConseiller',
+      label: 'Matricule du conseiller',
+      icon: 'IconId',
+      isNullable: true,
     },
   ],
 });

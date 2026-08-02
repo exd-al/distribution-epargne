@@ -17,9 +17,12 @@
 import { config } from 'dotenv';
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
+import conseillerSalarie from 'src/roles/conseiller-salarie.role';
+import directeurRegional from 'src/roles/directeur-regional.role';
 import directionCommerciale from 'src/roles/direction-commerciale.role';
 import inspecteurRegional from 'src/roles/inspecteur-regional.role';
 import partenaireCgp from 'src/roles/partenaire-cgp.role';
+import responsableAgence from 'src/roles/responsable-agence.role';
 
 import { coreFetch } from './twenty-core-client';
 import { metadataFetch, requireEnv } from './twenty-metadata-client';
@@ -30,6 +33,9 @@ const ROLES_DE_L_APPLICATION = [
   directionCommerciale,
   inspecteurRegional,
   partenaireCgp,
+  directeurRegional,
+  responsableAgence,
+  conseillerSalarie,
 ].map((resultat) => resultat.config);
 
 // Le champ `id` du membre: un prédicat qui le vise est toujours résolu, donc jamais

@@ -54,12 +54,17 @@ démonstration**. Deux conteneurs à volumes disjoints coexistent:
 
 | | Conteneur | Port | Remote | Version |
 |---|---|---|---|---|
-| démo | `twenty-app-dev` | 2020 | `demo` | épinglée au KNOWN-GOOD |
+| démo | `twenty-app-dev` | 2020 | `local` | épinglée au KNOWN-GOOD |
 | lab | `twenty-app-dev-test` | 2021 | `lab` | celle qu'on teste |
 
-Passer `-r demo` ou `-r lab` explicitement à chaque commande: c'est le garde-fou contre un
-`apply` expérimental qui atterrit sur la démonstration. Et ne jamais lancer deux
+Passer `-r local` ou `-r lab` explicitement à chaque commande `twenty`: c'est le garde-fou
+contre un `apply` expérimental qui atterrit sur la démonstration. Et ne jamais lancer deux
 synchronisations concurrentes sur un même workspace, les migrations s'entrelacent.
+
+`npm run deploy` n'utilise ni l'un ni l'autre: il réenregistre un remote `deploy` à partir
+de `TWENTY_API_URL` du fichier d'environnement courant, à chaque exécution. La cible d'un
+déploiement est donc toujours celle du `.env` choisi, jamais un remote resté pointé sur
+autre chose. Il l'affiche en première ligne, à lire avant de laisser tourner.
 
 Sur le lab, dans l'ordre. Chaque point a sa commande de détection:
 

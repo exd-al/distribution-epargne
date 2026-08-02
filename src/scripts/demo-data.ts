@@ -1362,6 +1362,7 @@ export const buildObjectifs = (
   collaborateurs: CollaborateurSeed[],
   agences: AgenceSeed[],
   contrats: ContratSalarieSeed[],
+  encoursSalaries: EncoursSalarieSeed[],
   reference: Date,
 ): ObjectifSeed[] => {
   const random = createRandom(112358);
@@ -1380,6 +1381,19 @@ export const buildObjectifs = (
           predicat(contrat),
       )
       .reduce((total, contrat) => total + contrat.primeInitiale, 0);
+
+  // Un objectif d'agence se lit dans les encours, jamais dans les contrats: c'est la
+  // source que le recalcul nocturne interroge à ce niveau, et poser la cible sur une
+  // autre base ferait diverger le jeu de démonstration dès le premier passage du cron.
+  const collecteAgenceSur = (trimestre: TrimestreSeed, codeAgence: string) =>
+    encoursSalaries
+      .filter(
+        (ligne) =>
+          ligne.codeAgence === codeAgence &&
+          ligne.mois.premierJour >= trimestre.debut &&
+          ligne.mois.premierJour <= trimestre.fin,
+      )
+      .reduce((total, ligne) => total + ligne.collecteNette, 0);
 
   const cibleDepuis = (realise: number, tauxVise: number) =>
     tauxVise > 0 ? Math.max(1000, Math.round((realise * 100) / tauxVise)) : 1000;
@@ -1431,15 +1445,10 @@ export const buildObjectifs = (
     }
 
     for (const agence of agences) {
-      const realise = productionSur(
-        trimestre,
-        (contrat) => contrat.codeAgence === agence.codeAgence,
-      );
+      const realise = collecteAgenceSur(trimestre, agence.codeAgence);
       const moyenneAgence =
         trimestres.reduce(
-          (total, autre) =>
-            total +
-            productionSur(autre, (contrat) => contrat.codeAgence === agence.codeAgence),
+          (total, autre) => total + collecteAgenceSur(autre, agence.codeAgence),
           0,
         ) / trimestres.length;
       const tauxVise = Math.round(between(random, 92, 108));

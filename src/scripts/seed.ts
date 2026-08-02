@@ -39,7 +39,10 @@ import {
   euros,
   stableId,
 } from './demo-data';
-import { PAGE_LAYOUT_PILOTAGE } from 'src/constants/view-ids';
+import {
+  PAGE_LAYOUT_PERFORMANCE,
+  PAGE_LAYOUT_PILOTAGE,
+} from 'src/constants/view-ids';
 
 import { coreFetch, createRecords } from './twenty-core-client';
 import { metadataFetch, requireEnv } from './twenty-metadata-client';
@@ -123,6 +126,7 @@ const main = async () => {
     collaborateurs,
     agences,
     contratsSalaries,
+    encoursSalaries,
     REFERENCE,
   );
   const remunerations = buildRemunerations(objectifs, collaborateurs);
@@ -694,22 +698,40 @@ const main = async () => {
     '{ getPageLayouts { id universalIdentifier } }',
   );
 
-  const pageLayoutPilotage = pageLayouts.getPageLayouts.find(
-    (pageLayout) => pageLayout.universalIdentifier === PAGE_LAYOUT_PILOTAGE,
-  );
+  // Une mise en page de type DASHBOARD n'est atteignable que par un enregistrement
+  // Dashboard qui pointe dessus: sans lui, le tableau de bord existe mais reste invisible.
+  const tableauxDeBord = [
+    {
+      cle: 'dashboard-pilotage',
+      titre: 'Pilotage de la distribution',
+      pageLayout: PAGE_LAYOUT_PILOTAGE,
+    },
+    {
+      cle: 'dashboard-performance',
+      titre: 'Performance du réseau salarié',
+      pageLayout: PAGE_LAYOUT_PERFORMANCE,
+    },
+  ];
 
-  if (pageLayoutPilotage) {
+  for (const tableau of tableauxDeBord) {
+    const pageLayout = pageLayouts.getPageLayouts.find(
+      (candidat) => candidat.universalIdentifier === tableau.pageLayout,
+    );
+
+    if (!pageLayout) {
+      console.warn(
+        `[seed] mise en page "${tableau.titre}" introuvable, tableau de bord non créé`,
+      );
+      continue;
+    }
+
     await createRecords(coreUrl, apiKey, 'Dashboards', 'DashboardCreateInput', [
       {
-        id: stableId('dashboard-pilotage'),
-        title: 'Pilotage de la distribution',
-        pageLayoutId: pageLayoutPilotage.id,
+        id: stableId(tableau.cle),
+        title: tableau.titre,
+        pageLayoutId: pageLayout.id,
       },
     ]);
-  } else {
-    console.warn(
-      '[seed] mise en page de pilotage introuvable, tableau de bord non créé',
-    );
   }
 
   console.log('[seed] terminé');

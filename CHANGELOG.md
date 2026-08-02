@@ -40,6 +40,14 @@ tel que défini dans [COMPATIBILITE.md](COMPATIBILITE.md).
   `partenaireUser`: les deux objets restaient visibles au-delà du cabinet rattaché.
 - Les actions du menu de commandes posées par l'application gonflaient le compteur de
   nouveautés amont de `franciser`, qui est le canari des montées de version.
+- `npm run purge` détruisait **toute** entrée de navigation de type page, donc la page
+  « Mon espace CGP » portée par le manifeste, avec sa mise en page.
+- `npm run deploy` réutilisait un remote de nom fixe: viser une autre instance que la
+  précédente échouait en « Authentication failed », sans que le message n'indique que le
+  conflit venait du nom. Le nom est désormais dérivé de l'URL cible.
+- `recalcul-statut-activite` réécrivait les 45 cabinets à chaque passage et rapportait
+  toujours le même nombre: il ne pouvait donc plus servir à détecter une divergence. Il n'écrit
+  maintenant que sur écart réel, comme les autres traitements.
 
 ### Modifié
 

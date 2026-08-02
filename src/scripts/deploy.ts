@@ -20,7 +20,12 @@ const ENV_FILE = process.env.ENV_FILE ?? '.env.local';
 
 config({ path: ENV_FILE });
 
-const REMOTE_NAME = 'deploy';
+// Le nom du remote est dérivé de l'URL cible, et pas fixe. Réutiliser un même nom pour
+// deux instances fait échouer `remote:add` en « Authentication failed »: la commande
+// revalide l'entrée existante au lieu de la repointer, et le message ne dit pas que le
+// conflit vient du nom. Un nom par cible supprime toute la classe de bugs.
+const nomDeRemote = (url: string) =>
+  `deploy-${url.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9]+/g, '-')}`;
 
 const args = process.argv.slice(2);
 const force = args.includes('--force');
@@ -56,7 +61,9 @@ const main = () => {
   const baseUrl = requireEnv('TWENTY_API_URL').replace(/\/$/, '');
   const apiKey = requireEnv('TWENTY_API_KEY');
 
-  console.log(`[deploy] cible: ${baseUrl} (${ENV_FILE})`);
+  const remoteName = nomDeRemote(baseUrl);
+
+  console.log(`[deploy] cible: ${baseUrl} (${ENV_FILE}, remote ${remoteName})`);
 
   run('remote', 'npx', [
     'twenty',
@@ -66,7 +73,7 @@ const main = () => {
     '--api-key',
     apiKey,
     '--as',
-    REMOTE_NAME,
+    remoteName,
   ]);
 
   // Sans --force, un plan comportant des suppressions attend une confirmation au clavier et
@@ -74,7 +81,7 @@ const main = () => {
   run('manifeste', 'npx', [
     'twenty',
     '--remote',
-    REMOTE_NAME,
+    remoteName,
     'apply',
     '.',
     ...(force ? ['--force'] : []),

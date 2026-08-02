@@ -15,6 +15,13 @@
 import { config } from 'dotenv';
 config({ path: process.env.ENV_FILE ?? '.env.local' });
 
+import {
+  PAGE_LAYOUT_ESPACE_CGP,
+  PAGE_LAYOUT_PERFORMANCE,
+  PAGE_LAYOUT_PILOTAGE,
+  PAGE_LAYOUT_PILOTAGE_CGP,
+} from 'src/constants/view-ids';
+
 import { stableId } from './demo-data';
 import { coreFetch } from './twenty-core-client';
 import { metadataFetch, requireEnv } from './twenty-metadata-client';
@@ -197,22 +204,43 @@ const viderObjet = async (
   return detruits;
 };
 
+// Les mises en page portées par le manifeste. Détruire l'une d'elles emporterait aussi
+// l'entrée de navigation et la page elle-même, qu'il faudrait resynchroniser: c'est ce qui
+// a fait disparaître l'espace CGP au premier passage.
+const PAGES_APPLICATION = [
+  PAGE_LAYOUT_PILOTAGE,
+  PAGE_LAYOUT_PERFORMANCE,
+  PAGE_LAYOUT_PILOTAGE_CGP,
+  PAGE_LAYOUT_ESPACE_CGP,
+];
+
 const supprimerElementsDeDemo = async (metadataUrl: string, apiKey: string) => {
-  const { navigationMenuItems } = await metadataFetch<{
+  const { navigationMenuItems, getPageLayouts } = await metadataFetch<{
     navigationMenuItems: {
       id: string;
       name: string | null;
       type: string;
       pageLayoutId: string | null;
     }[];
+    getPageLayouts: { id: string; universalIdentifier: string }[];
   }>(
     metadataUrl,
     apiKey,
-    '{ navigationMenuItems { id name type pageLayoutId } }',
+    '{ navigationMenuItems { id name type pageLayoutId } getPageLayouts { id universalIdentifier } }',
+  );
+
+  const pagesConservees = new Set(
+    getPageLayouts
+      .filter((page) => PAGES_APPLICATION.includes(page.universalIdentifier))
+      .map((page) => page.id),
   );
 
   for (const item of navigationMenuItems) {
     if (item.type !== 'PAGE_LAYOUT') {
+      continue;
+    }
+
+    if (item.pageLayoutId && pagesConservees.has(item.pageLayoutId)) {
       continue;
     }
 

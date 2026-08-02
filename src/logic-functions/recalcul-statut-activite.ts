@@ -19,6 +19,8 @@ type CabinetRecord = {
   id: string;
   statutActivite?: string | null;
   dateDernierContact?: string | null;
+  collecteNetteYtd?: Montant;
+  encoursTotal?: Montant;
 };
 
 const montant = (valeur: Montant | undefined) =>
@@ -56,6 +58,38 @@ export const calculerStatutActivite = ({
   return 'ACTIF';
 };
 
+// Ce que le cron doit écrire, ou rien. Écrire à l'identique n'est pas neutre: chaque
+// mutation réémet un événement de mise à jour qui réveille les déclencheurs, et surtout le
+// compteur de sorties cesse de vouloir dire quelque chose. Un cron qui rapporte le même
+// nombre chaque nuit ne peut plus servir à détecter une divergence.
+export const ecartCabinet = ({
+  cabinet,
+  statutActivite,
+  collecteYtd,
+  encoursTotal,
+}: {
+  cabinet: CabinetRecord;
+  statutActivite: string;
+  collecteYtd: number;
+  encoursTotal: number;
+}): Record<string, unknown> | null => {
+  const ecart: Record<string, unknown> = {};
+
+  if (cabinet.statutActivite !== statutActivite) {
+    ecart.statutActivite = statutActivite;
+  }
+
+  if (montant(cabinet.collecteNetteYtd) !== Math.round(collecteYtd)) {
+    ecart.collecteNetteYtd = euros(collecteYtd);
+  }
+
+  if (montant(cabinet.encoursTotal) !== Math.round(encoursTotal)) {
+    ecart.encoursTotal = euros(encoursTotal);
+  }
+
+  return Object.keys(ecart).length === 0 ? null : ecart;
+};
+
 // Le statut d'activité d'un cabinet est une lecture de ses douze derniers mois de
 // collecte, pas une étiquette posée à la main. Ce recalcul quotidien est ce qui rend
 // la vue "Cabinets à relancer" utilisable sans entretien.
@@ -73,7 +107,13 @@ export const handler = async (): Promise<Record<string, unknown>> => {
   const cabinets = await fetchAllRecords<CabinetRecord>({
     client,
     collection: 'companies',
-    selection: { id: true, statutActivite: true, dateDernierContact: true },
+    selection: {
+      id: true,
+      statutActivite: true,
+      dateDernierContact: true,
+      collecteNetteYtd: { amountMicros: true },
+      encoursTotal: { amountMicros: true },
+    },
   });
 
   const lignes = await fetchAllRecords<EncoursRecord>({
@@ -146,16 +186,20 @@ export const handler = async (): Promise<Record<string, unknown>> => {
       seuilDormanceJours,
     });
 
+    const ecart = ecartCabinet({
+      cabinet,
+      statutActivite,
+      collecteYtd: agregat.collecteYtd,
+      encoursTotal: agregat.dernierEncours,
+    });
+
+    if (!ecart) {
+      continue;
+    }
+
     await client.mutation({
       updateCompany: {
-        __args: {
-          id: cabinet.id,
-          data: {
-            statutActivite,
-            collecteNetteYtd: euros(agregat.collecteYtd),
-            encoursTotal: euros(agregat.dernierEncours),
-          },
-        },
+        __args: { id: cabinet.id, data: ecart },
         id: true,
       },
     } as never);

@@ -10,11 +10,12 @@ démonstration est aux couleurs d'un assureur mutualiste distribuant via des CGP
 
 | Brique | Contenu |
 |---|---|
-| Modèle | 8 objets métier + extension du cabinet (objet `company` standard) |
-| Restitution | 11 vues, un tableau de bord, panneau latéral et onglet Distribution sur la fiche cabinet |
-| Volumétrie | 50 cabinets, 340 contrats, 810 lignes d'encours sur 18 mois |
-| Cloisonnement | 3 rôles, prédicats ligne à ligne inspecteur et portail partenaire |
-| Automatisation | 2 crons (conformité, statut d'activité) et 1 déclencheur sur visite |
+| Modèle | 12 objets métier + extensions du cabinet, du conseiller et de l'opportunité |
+| Réseaux | Cabinets CGP partenaires **et** réseau de conseillers salariés, sur une base commune |
+| Restitution | 18 vues, un tableau de bord, deux fiches complètes, onglet Distribution sur la fiche cabinet |
+| Volumétrie | 50 cabinets et 18 agences, 1 333 contrats, 1 134 lignes d'encours sur 18 mois |
+| Cloisonnement | 6 rôles, prédicats portés par le manifeste, par portefeuille, agence ou région |
+| Automatisation | 3 crons, 7 déclencheurs de base |
 | IA | Agent d'animation réseau (synthèse de visite, préparation de rendez-vous) |
 | Intégration | Route `POST /s/flux-encours` pour le flux mensuel du SI de gestion |
 
@@ -33,6 +34,57 @@ Objets propres à l'application:
 - **Encours mensuel** — table de faits alimentée par le SI, source de tous les agrégats
 - **Campagne d'animation** et **Participation** — actions collectives et leur ROI à 90 jours
 - **Visite** — compte rendu commercial et prochaine action
+
+## Réseau salarié
+
+Le vertical couvre deux réseaux de distribution sur une base commune. Les cabinets CGP
+sont des partenaires indépendants animés par des inspecteurs; les conseillers salariés
+traitent en direct avec des épargnants.
+
+- **Agence** — point de vente, clé de rattachement des salariés et des clients
+- **Collaborateur** — fiche du salarié, avec sa fonction, son agence et son manager
+- **Client** — l'épargnant suivi en direct, distinct du conseiller d'un cabinet
+- **Entretien** — le rendez-vous client et son compte rendu, distinct de la visite
+
+Contrats, encours et opportunités restent des objets **communs aux deux réseaux**,
+distingués par `canalDistribution` et `typePipeline`. C'est ce qui permet au tableau de
+bord de pilotage de les couvrir tous les deux sans refonte, et de comparer les canaux.
+
+Deux choix de modèle méritent d'être connus, parce qu'ils conditionnent le
+fonctionnement sans licence Enterprise.
+
+**Le client est un objet dédié, pas une personne.** L'objet standard `person` porte déjà
+le conseiller chez un cabinet CGP, dont l'inspecteur et le partenaire ont besoin. Avec un
+objet unique, séparer les épargnants des contacts cabinet ne serait exprimable que par un
+prédicat ligne à ligne, donc seulement sous licence. Avec deux objets, c'est une
+permission d'objet, qui est gratuite. **Le mur entre les deux réseaux tient donc sans
+licence**, et le cloisonnement ligne à ligne ne sert plus qu'à séparer les conseillers
+entre eux. Même raisonnement pour l'entretien face à la visite.
+
+**Le collaborateur est un objet, pas une extension du membre du workspace.**
+L'organigramme doit exister en entier alors que tous les salariés n'ont pas de siège, et
+un membre ne peut porter qu'un seul rôle. La fiche collaborateur est la source de vérité,
+le membre du workspace n'en est que la projection pour le cloisonnement, entretenue par
+`sync-collaborateur-utilisateur`.
+
+### Périmètres
+
+Trois codes sont recopiés sur chaque enregistrement cloisonné: `codeAgence`,
+`matriculeConseiller` et `regionCommerciale`. Ce ne sont pas des commodités d'affichage:
+un prédicat compare un champ de l'enregistrement à une valeur portée par l'utilisateur
+connecté et **ne sait pas traverser une relation**. L'organigramme doit donc être projeté
+sur chaque ligne. C'est aussi ce qui permet à un directeur régional de couvrir plusieurs
+régions sans remonter la hiérarchie: il porte la liste de ses régions, chaque ligne porte
+la sienne, et un prédicat dont la valeur est une liste se comporte en appartenance.
+
+Les codes sont posés à l'ingestion, par un déclencheur `objet.*` à chaque écriture, et
+rattrapés chaque nuit par `reconcilier-perimetres` pour ce que les déclencheurs ne voient
+pas (imports en masse, écritures directes par API).
+
+**Limite connue.** Un directeur régional couvrant plusieurs régions n'est pas exprimable
+depuis la fiche collaborateur, qui n'en porte qu'une: la synchronisation ramènerait son
+périmètre à cette seule région. Le cas se règle aujourd'hui à la main sur le membre, et
+proprement en passant `regionCommerciale` du collaborateur en multi-select.
 
 ## Fiche cabinet
 

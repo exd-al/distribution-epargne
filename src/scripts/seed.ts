@@ -15,7 +15,15 @@ config({ path: process.env.ENV_FILE ?? '.env.local' });
 
 import {
   PRODUITS,
+  buildAgences,
   buildCabinets,
+  buildClientsFinaux,
+  buildCollaborateurs,
+  buildContratsSalaries,
+  buildEncoursSalaries,
+  buildEntretiens,
+  buildOpportunitesSalariees,
+  conseillersSalaries,
   buildCampagnes,
   buildContrats,
   buildConventions,
@@ -80,10 +88,13 @@ const main = async () => {
       .join(', ')}`,
   );
 
-  // Le dernier membre joue le rôle du partenaire CGP quand il y en a plusieurs,
-  // les autres se partagent l'animation régionale.
+  // Le dernier membre joue le partenaire CGP, les trois précédents les personas du
+  // réseau salarié, les autres se partagent l'animation régionale. Un membre ne peut
+  // porter qu'un rôle: ces quatre-là sont donc retirés du vivier des inspecteurs.
   const membrePartenaire = membres[membres.length - 1];
-  const inspecteurs = membres.length > 1 ? membres.slice(0, -1) : membres;
+  const personasSalaries = membres.length >= 5 ? membres.slice(-4, -1) : [];
+  const inspecteurs =
+    membres.length > 1 ? membres.slice(0, -1 - personasSalaries.length) : membres;
   // Un cabinet Or et actif, pour que le portail partenaire ait de la matière.
   const cabinetPartenaireIndex = 1;
 
@@ -98,6 +109,14 @@ const main = async () => {
   const visites = buildVisites(cabinets, conseillers, REFERENCE);
   const opportunites = buildOpportunites(cabinets, REFERENCE);
   const conventions = buildConventions(cabinets, REFERENCE);
+
+  const agences = buildAgences();
+  const collaborateurs = buildCollaborateurs(agences);
+  const clients = buildClientsFinaux(collaborateurs, agences);
+  const entretiens = buildEntretiens(clients, REFERENCE);
+  const contratsSalaries = buildContratsSalaries(clients, REFERENCE);
+  const opportunitesSalariees = buildOpportunitesSalariees(clients, REFERENCE);
+  const encoursSalaries = buildEncoursSalaries(agences, collaborateurs, moisListe);
 
   const inspecteurPourCabinet = (index: number) =>
     inspecteurs[index % inspecteurs.length].id;
@@ -331,6 +350,265 @@ const main = async () => {
 
   // Le tableau de bord est une mise en page de type DASHBOARD: il faut un
   // enregistrement Dashboard qui pointe dessus pour qu'il soit consultable.
+
+  // Réseau salarié. L'ordre suit les dépendances: une agence avant ses collaborateurs,
+  // un collaborateur avant ses clients.
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Agences',
+    'AgenceCreateInput',
+    agences.map((agence) => ({
+      id: stableId(agence.key),
+      nom: agence.nom,
+      codeAgence: agence.codeAgence,
+      regionCommerciale: agence.region,
+      typeAgence: agence.typeAgence,
+      statut: agence.statut,
+      dateOuverture: agence.dateOuverture,
+      effectifCible: agence.effectifCible,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Collaborateurs',
+    'CollaborateurCreateInput',
+    collaborateurs.map((collaborateur) => ({
+      id: stableId(collaborateur.key),
+      nomComplet: collaborateur.nomComplet,
+      identite: {
+        firstName: collaborateur.prenom,
+        lastName: collaborateur.nom,
+      },
+      matricule: collaborateur.matricule,
+      emailPro: { primaryEmail: collaborateur.emailPro },
+      fonction: collaborateur.fonction,
+      regionCommerciale: collaborateur.region,
+      codeAgence: collaborateur.codeAgence,
+      matriculeManager: collaborateur.matriculeManager,
+      dateEntree: collaborateur.dateEntree,
+      statut: collaborateur.statut,
+      agenceId: collaborateur.agenceKey ? stableId(collaborateur.agenceKey) : null,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'ClientsFinaux',
+    'ClientFinalCreateInput',
+    clients.map((client) => ({
+      id: stableId(client.key),
+      nomComplet: client.nomComplet,
+      identite: { firstName: client.prenom, lastName: client.nom },
+      referenceClient: client.reference,
+      emails: { primaryEmail: client.email },
+      telephones: {
+        primaryPhoneNumber: client.telephone.slice(2),
+        primaryPhoneCallingCode: '+33',
+        primaryPhoneCountryCode: 'FR',
+      },
+      dateNaissance: client.dateNaissance,
+      segmentPatrimonial: client.segment,
+      statutRelation: client.statutRelation,
+      origineContact: client.origine,
+      encoursTotal: euros(client.encoursTotal),
+      dateDernierEntretien: decalerJours(client.joursDepuisDernierEntretien),
+      consentementRgpd: true,
+      dateConsentement: decalerJours(client.joursDepuisDernierEntretien + 30),
+      conseillerSalarieId: stableId(`collaborateur-${client.matriculeConseiller}`),
+      agenceId: stableId(client.agenceKey),
+      codeAgence: client.codeAgence,
+      matriculeConseiller: client.matriculeConseiller,
+      regionCommerciale: client.region,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Entretiens',
+    'EntretienCreateInput',
+    entretiens.map((entretien) => ({
+      id: stableId(entretien.key),
+      objet: entretien.objet,
+      clientFinalId: stableId(entretien.clientKey),
+      collaborateurId: stableId(`collaborateur-${entretien.matriculeConseiller}`),
+      agenceId: stableId(entretien.agenceKey),
+      dateEntretien: entretien.dateEntretien,
+      canal: entretien.canal,
+      typeEntretien: entretien.typeEntretien,
+      compteRendu: entretien.compteRendu,
+      prochaineAction: entretien.prochaineAction,
+      dateProchaineAction: entretien.dateProchaineAction,
+      documentConseilRemis: entretien.documentConseilRemis,
+      codeAgence: entretien.codeAgence,
+      matriculeConseiller: entretien.matriculeConseiller,
+      regionCommerciale: entretien.region,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Contrats',
+    'ContratCreateInput',
+    contratsSalaries.map((contrat) => ({
+      id: stableId(contrat.key),
+      numeroContrat: contrat.numero,
+      canalDistribution: 'SALARIE',
+      clientFinalId: stableId(contrat.clientKey),
+      conseillerSalarieId: stableId(`collaborateur-${contrat.matriculeConseiller}`),
+      agenceId: stableId(contrat.agenceKey),
+      produitId: stableId(`produit-${contrat.produitCode}`),
+      dateEffet: contrat.dateEffet,
+      primeInitiale: euros(contrat.primeInitiale),
+      encours: euros(contrat.encours),
+      partUC: contrat.partUC,
+      modeGestion: contrat.modeGestion,
+      statut: contrat.statut,
+      codeAgence: contrat.codeAgence,
+      matriculeConseiller: contrat.matriculeConseiller,
+      regionCommerciale: contrat.region,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Opportunities',
+    'OpportunityCreateInput',
+    opportunitesSalariees.map((opportunite) => ({
+      id: stableId(opportunite.key),
+      name: opportunite.nom,
+      amount: euros(opportunite.montant),
+      closeDate: opportunite.dateCloture,
+      typePipeline: 'RESEAU_SALARIE',
+      etapeSouscription: opportunite.etape,
+      clientFinalId: stableId(opportunite.clientKey),
+      conseillerSalarieId: stableId(
+        `collaborateur-${opportunite.matriculeConseiller}`,
+      ),
+      agenceId: stableId(opportunite.agenceKey),
+      codeAgence: opportunite.codeAgence,
+      matriculeConseiller: opportunite.matriculeConseiller,
+      regionCommerciale: opportunite.region,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'EncoursMensuels',
+    'EncoursMensuelCreateInput',
+    encoursSalaries.map((ligne) => ({
+      id: stableId(ligne.key),
+      libelle: `${ligne.codeAgence} ${ligne.mois.premierJour}`,
+      mois: ligne.mois.premierJour,
+      canalDistribution: 'SALARIE',
+      agenceId: stableId(ligne.agenceKey),
+      produitId: stableId(`produit-${ligne.produitCode}`),
+      collecteBrute: euros(ligne.collecteBrute),
+      rachats: euros(ligne.rachats),
+      collecteNette: euros(ligne.collecteNette),
+      encoursFinMois: euros(ligne.encoursFinMois),
+      regionCommerciale: ligne.region,
+      codeAgence: ligne.codeAgence,
+    })),
+  );
+
+
+  // Les trois personas du réseau salarié. Sans leurs codes de périmètre, le serveur
+  // retire les prédicats correspondants et chacun voit tout le workspace: la
+  // démonstration du cloisonnement tombe sans que rien ne le signale.
+  if (personasSalaries.length === 3) {
+    const conseillerDemo = conseillersSalaries(collaborateurs)[0];
+    const responsableDemo = collaborateurs.find(
+      (collaborateur) =>
+        collaborateur.fonction === 'RESPONSABLE_AGENCE' &&
+        collaborateur.codeAgence === conseillerDemo.codeAgence,
+    );
+    const directeurDemo = collaborateurs.find(
+      (collaborateur) =>
+        collaborateur.fonction === 'DIRECTEUR_REGIONAL' &&
+        collaborateur.region === conseillerDemo.region,
+    );
+
+    const affectations = [
+      {
+        membre: personasSalaries[0],
+        collaborateur: directeurDemo,
+        perimetre: {
+          matriculeCollaborateur: directeurDemo?.matricule ?? null,
+          codeAgence: null,
+          perimetreRegions: [conseillerDemo.region],
+        },
+      },
+      {
+        membre: personasSalaries[1],
+        collaborateur: responsableDemo,
+        perimetre: {
+          matriculeCollaborateur: responsableDemo?.matricule ?? null,
+          codeAgence: conseillerDemo.codeAgence,
+          perimetreRegions: [conseillerDemo.region],
+        },
+      },
+      {
+        membre: personasSalaries[2],
+        collaborateur: conseillerDemo,
+        perimetre: {
+          matriculeCollaborateur: conseillerDemo.matricule,
+          codeAgence: conseillerDemo.codeAgence,
+          perimetreRegions: [conseillerDemo.region],
+        },
+      },
+    ];
+
+    for (const affectation of affectations) {
+      if (!affectation.collaborateur) {
+        continue;
+      }
+
+      await coreFetch(
+        coreUrl,
+        apiKey,
+        `mutation Perimetre($id: UUID!, $data: WorkspaceMemberUpdateInput!) {
+          updateWorkspaceMember(id: $id, data: $data) { id }
+        }`,
+        { id: affectation.membre.id, data: affectation.perimetre },
+      );
+
+      // Le collaborateur pointe vers le membre: la fiche reste la source de vérité de
+      // l'organigramme, le membre n'en est que la projection pour le cloisonnement.
+      await createRecords(
+        coreUrl,
+        apiKey,
+        'Collaborateurs',
+        'CollaborateurCreateInput',
+        [
+          {
+            id: stableId(affectation.collaborateur.key),
+            utilisateurId: affectation.membre.id,
+          },
+        ],
+      );
+
+      console.log(
+        `[seed] ${affectation.membre.name.firstName} ${affectation.membre.name.lastName} ` +
+          `-> ${affectation.collaborateur.fonction} ${affectation.collaborateur.matricule} ` +
+          `(agence ${affectation.perimetre.codeAgence ?? 'toutes'}, ` +
+          `région ${affectation.perimetre.perimetreRegions.join(', ')})`,
+      );
+    }
+  } else {
+    console.warn(
+      '[seed] moins de 5 membres dans le workspace: les personas du réseau salarié ne ' +
+        'sont pas affectés, la démonstration du cloisonnement salarié sera vide.',
+    );
+  }
+
   const pageLayouts = await metadataFetch<{
     getPageLayouts: { id: string; universalIdentifier: string }[];
   }>(

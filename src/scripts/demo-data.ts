@@ -734,3 +734,574 @@ export const buildConventions = (
     };
   });
 };
+
+// ---------------------------------------------------------------------------
+// Réseau salarié
+//
+// Les codes de cloisonnement (codeAgence, matriculeConseiller, region) sont posés
+// directement par le générateur, jamais dérivés par les fonctions logiques: la
+// démonstration doit tenir même sur une instance sans cloisonnement actif, et ne pas
+// dépendre du passage d'un cron.
+// ---------------------------------------------------------------------------
+
+export const AGENCES_PAR_REGION = 3;
+export const CONSEILLERS_PAR_AGENCE = 5;
+export const CLIENTS_PAR_CONSEILLER = 10;
+
+export type AgenceSeed = {
+  key: string;
+  nom: string;
+  codeAgence: string;
+  ville: string;
+  region: RegionValue;
+  typeAgence: 'AGENCE' | 'BUREAU_CONSEIL' | 'POINT_ACCUEIL' | 'DIGITALE';
+  statut: 'EN_OUVERTURE' | 'OUVERTE' | 'FERMEE';
+  dateOuverture: string;
+  effectifCible: number;
+};
+
+export const buildAgences = (): AgenceSeed[] => {
+  const random = createRandom(90210);
+
+  return REGIONS.flatMap((region) =>
+    Array.from({ length: AGENCES_PAR_REGION }, (_, rang) => {
+      const ville = VILLES[region.value][rang % VILLES[region.value].length];
+      const numero = rang + 1;
+      const annee = 1998 + Math.floor(between(random, 0, 25));
+
+      return {
+        key: `agence-${region.value}-${numero}`,
+        nom: `Agence ${ville}`,
+        codeAgence: `AG-${region.value}-${numero}`,
+        ville,
+        region: region.value,
+        // Une agence digitale par région, sans point d'accueil physique: c'est le canal
+        // qui monte et il doit se voir dans les chiffres.
+        typeAgence: rang === 2 ? 'DIGITALE' : rang === 1 ? 'BUREAU_CONSEIL' : 'AGENCE',
+        statut: 'OUVERTE',
+        dateOuverture: `${annee}-09-01`,
+        effectifCible: CONSEILLERS_PAR_AGENCE + 1,
+      } as AgenceSeed;
+    }),
+  );
+};
+
+export type CollaborateurSeed = {
+  key: string;
+  matricule: string;
+  prenom: string;
+  nom: string;
+  nomComplet: string;
+  emailPro: string;
+  fonction:
+    | 'DIRECTEUR_REGIONAL'
+    | 'RESPONSABLE_AGENCE'
+    | 'CONSEILLER_SALARIE';
+  region: RegionValue;
+  codeAgence: string;
+  agenceKey: string | null;
+  matriculeManager: string | null;
+  dateEntree: string;
+  statut: 'ACTIF' | 'SORTI';
+  // Facteur de performance, entre 0.45 et 1.6. Porté ici plutôt que recalculé plus loin
+  // pour que production, contrats et encours d'un même conseiller restent cohérents.
+  performance: number;
+};
+
+const matricule = (rang: number) => `C${(rang + 1).toString().padStart(5, '0')}`;
+
+const emailPro = (prenom: string, nom: string) =>
+  `${sansAccents(prenom).toLowerCase()}.${sansAccents(nom).toLowerCase()}@reseau.example`;
+
+// Une poignée de conseillers très au-dessus, une poignée nettement en retard, la masse
+// autour de la cible. Sans cet étalement, la démonstration des écarts est plate.
+const performanceDuRang = (rang: number, random: () => number) => {
+  if (rang % 23 === 0) {
+    return Number(between(random, 1.3, 1.6).toFixed(2));
+  }
+
+  if (rang % 17 === 0) {
+    return Number(between(random, 0.45, 0.7).toFixed(2));
+  }
+
+  return Number(between(random, 0.85, 1.15).toFixed(2));
+};
+
+export const buildCollaborateurs = (
+  agences: AgenceSeed[],
+): CollaborateurSeed[] => {
+  const random = createRandom(70707);
+  const collaborateurs: CollaborateurSeed[] = [];
+  let rang = 0;
+
+  const nomme = () => {
+    const prenom = pick(random, PRENOMS);
+    const nom = pick(random, NOMS);
+
+    return { prenom, nom, nomComplet: `${prenom} ${nom}` };
+  };
+
+  const directeurParRegion = new Map<RegionValue, string>();
+
+  for (const region of REGIONS) {
+    const identite = nomme();
+    const code = matricule(rang);
+    rang += 1;
+
+    directeurParRegion.set(region.value, code);
+    collaborateurs.push({
+      key: `collaborateur-${code}`,
+      matricule: code,
+      ...identite,
+      emailPro: emailPro(identite.prenom, identite.nom),
+      fonction: 'DIRECTEUR_REGIONAL',
+      region: region.value,
+      codeAgence: '',
+      agenceKey: null,
+      matriculeManager: null,
+      dateEntree: '2015-01-05',
+      statut: 'ACTIF',
+      performance: 1,
+    });
+  }
+
+  for (const agence of agences) {
+    const identiteResponsable = nomme();
+    const codeResponsable = matricule(rang);
+    rang += 1;
+
+    collaborateurs.push({
+      key: `collaborateur-${codeResponsable}`,
+      matricule: codeResponsable,
+      ...identiteResponsable,
+      emailPro: emailPro(identiteResponsable.prenom, identiteResponsable.nom),
+      fonction: 'RESPONSABLE_AGENCE',
+      region: agence.region,
+      codeAgence: agence.codeAgence,
+      agenceKey: agence.key,
+      matriculeManager: directeurParRegion.get(agence.region) ?? null,
+      dateEntree: '2018-03-01',
+      statut: 'ACTIF',
+      performance: 1,
+    });
+
+    for (let index = 0; index < CONSEILLERS_PAR_AGENCE; index += 1) {
+      const identite = nomme();
+      const code = matricule(rang);
+
+      collaborateurs.push({
+        key: `collaborateur-${code}`,
+        matricule: code,
+        ...identite,
+        emailPro: emailPro(identite.prenom, identite.nom),
+        fonction: 'CONSEILLER_SALARIE',
+        region: agence.region,
+        codeAgence: agence.codeAgence,
+        agenceKey: agence.key,
+        matriculeManager: codeResponsable,
+        dateEntree: `${2019 + (rang % 6)}-${((rang % 12) + 1).toString().padStart(2, '0')}-15`,
+        statut: 'ACTIF',
+        performance: performanceDuRang(rang, random),
+      });
+
+      rang += 1;
+    }
+  }
+
+  return collaborateurs;
+};
+
+export const conseillersSalaries = (collaborateurs: CollaborateurSeed[]) =>
+  collaborateurs.filter(
+    (collaborateur) => collaborateur.fonction === 'CONSEILLER_SALARIE',
+  );
+
+export type ClientSeed = {
+  key: string;
+  reference: string;
+  prenom: string;
+  nom: string;
+  nomComplet: string;
+  email: string;
+  telephone: string;
+  ville: string;
+  region: RegionValue;
+  dateNaissance: string;
+  segment: 'GRAND_PUBLIC' | 'PATRIMONIAL' | 'HAUT_DE_GAMME';
+  statutRelation: 'PROSPECT' | 'CLIENT' | 'INACTIF';
+  origine: 'AGENCE' | 'WEB' | 'RECOMMANDATION' | 'CAMPAGNE' | 'PORTEFEUILLE';
+  matriculeConseiller: string;
+  codeAgence: string;
+  agenceKey: string;
+  encoursTotal: number;
+  joursDepuisDernierEntretien: number;
+};
+
+const SEGMENTS_CLIENT = [
+  'GRAND_PUBLIC', 'GRAND_PUBLIC', 'GRAND_PUBLIC', 'GRAND_PUBLIC', 'GRAND_PUBLIC',
+  'PATRIMONIAL', 'PATRIMONIAL', 'PATRIMONIAL', 'HAUT_DE_GAMME',
+] as const;
+
+const ORIGINES_CLIENT = [
+  'AGENCE', 'AGENCE', 'RECOMMANDATION', 'RECOMMANDATION', 'WEB', 'CAMPAGNE', 'PORTEFEUILLE',
+] as const;
+
+export const buildClientsFinaux = (
+  collaborateurs: CollaborateurSeed[],
+  agences: AgenceSeed[],
+): ClientSeed[] => {
+  const random = createRandom(31415);
+  const agenceParKey = new Map(agences.map((agence) => [agence.key, agence]));
+  const clients: ClientSeed[] = [];
+
+  conseillersSalaries(collaborateurs).forEach((conseiller, indexConseiller) => {
+    const agence = agenceParKey.get(conseiller.agenceKey ?? '');
+
+    for (let index = 0; index < CLIENTS_PAR_CONSEILLER; index += 1) {
+      const prenom = pick(random, PRENOMS);
+      const nom = pick(random, NOMS);
+      const rang = indexConseiller * CLIENTS_PAR_CONSEILLER + index;
+      const segment = pick(random, SEGMENTS_CLIENT);
+      const encoursDeBase =
+        segment === 'HAUT_DE_GAMME'
+          ? between(random, 250_000, 900_000)
+          : segment === 'PATRIMONIAL'
+            ? between(random, 80_000, 250_000)
+            : between(random, 5_000, 80_000);
+
+      // Un client sur trente n'a pas été vu depuis plus de six mois: c'est ce qui
+      // alimente la liste de rappel, et sans eux la vue est vide.
+      const dormant = rang % 30 === 0;
+      const prospect = rang % 11 === 0;
+
+      clients.push({
+        key: `client-${conseiller.matricule}-${index + 1}`,
+        reference: `CL${(rang + 1).toString().padStart(6, '0')}`,
+        prenom,
+        nom,
+        nomComplet: `${prenom} ${nom}`,
+        email: `${sansAccents(prenom).toLowerCase()}.${sansAccents(nom).toLowerCase()}${rang}@example.com`,
+        telephone: `06${(10_000_000 + rang * 7919).toString().slice(0, 8)}`,
+        ville: agence?.ville ?? 'Paris',
+        region: conseiller.region,
+        dateNaissance: `${1950 + (rang % 45)}-${((rang % 12) + 1)
+          .toString()
+          .padStart(2, '0')}-${((rang % 27) + 1).toString().padStart(2, '0')}`,
+        segment,
+        statutRelation: prospect ? 'PROSPECT' : dormant && rang % 60 === 0 ? 'INACTIF' : 'CLIENT',
+        origine: pick(random, ORIGINES_CLIENT),
+        matriculeConseiller: conseiller.matricule,
+        codeAgence: conseiller.codeAgence,
+        agenceKey: conseiller.agenceKey ?? '',
+        encoursTotal: prospect ? 0 : Math.round(encoursDeBase * conseiller.performance),
+        joursDepuisDernierEntretien: dormant
+          ? Math.round(between(random, 200, 420))
+          : Math.round(between(random, 5, 150)),
+      });
+    }
+  });
+
+  return clients;
+};
+
+export type EntretienSeed = {
+  key: string;
+  objet: string;
+  clientKey: string;
+  matriculeConseiller: string;
+  codeAgence: string;
+  region: RegionValue;
+  agenceKey: string;
+  dateEntretien: string;
+  canal: 'PHYSIQUE' | 'VISIO' | 'TELEPHONE';
+  typeEntretien: 'DECOUVERTE' | 'PROPOSITION' | 'SUIVI_ANNUEL' | 'RECLAMATION';
+  compteRendu: string;
+  prochaineAction: string | null;
+  dateProchaineAction: string | null;
+  documentConseilRemis: boolean;
+};
+
+const OBJETS_ENTRETIEN: Record<EntretienSeed['typeEntretien'], readonly string[]> = {
+  DECOUVERTE: ['Premier rendez-vous', 'Bilan patrimonial initial', 'Point de situation après recommandation'],
+  PROPOSITION: ['Présentation de la proposition', 'Arbitrage entre deux allocations', 'Remise du projet PER'],
+  SUIVI_ANNUEL: ['Point annuel de portefeuille', 'Revue de performance', 'Actualisation du profil de risque'],
+  RECLAMATION: ['Réclamation sur les frais', 'Retard de versement', 'Contestation d’un arbitrage'],
+};
+
+const COMPTES_RENDUS_ENTRETIEN: Record<
+  EntretienSeed['typeEntretien'],
+  readonly string[]
+> = {
+  DECOUVERTE: [
+    "Premier rendez-vous en agence. Le client vient de céder une résidence secondaire et cherche à placer 120 000 euros sans immobiliser la somme plus de cinq ans. Profil prudent assumé, il refuse toute exposition actions supérieure à 30 %. Situation familiale à préciser avant toute proposition: deux enfants d'un premier mariage, la question de la clause bénéficiaire est ouverte.",
+    "Rendez-vous obtenu par recommandation d'un client de l'agence. Couple de quadragénaires, revenus confortables, aucune épargne structurée en dehors du livret A et de l'épargne salariale. L'objectif exprimé est la préparation de la retraite, l'horizon est long. Bonne écoute, mais ils veulent comparer avec leur banque avant de s'engager.",
+    "Bilan patrimonial d'une heure et demie. Le client est travailleur non salarié, sa capacité d'épargne varie fortement d'une année sur l'autre. Le versement programmé n'est pas adapté, il faut privilégier des versements libres. A demandé une simulation de déduction fiscale sur le PER TNS.",
+  ],
+  PROPOSITION: [
+    "Présentation de l'allocation proposée. Le client valide le principe mais demande à réduire la part d'unités de compte de 40 % à 25 %, ce qui a été fait séance tenante. Document de conseil remis et signé. Souscription attendue sous quinze jours, une fois la vente de son ancien contrat concurrent débouclée.",
+    "Rendez-vous en visioconférence. La proposition PER a été bien reçue, l'économie d'impôt estimée emporte la décision. Le client s'interroge sur la disponibilité des fonds en cas d'achat de résidence principale: le cas de déblocage anticipé lui a été expliqué et documenté. Reste à obtenir son avis d'imposition.",
+    "Le client hésite entre deux formules. Il a été mis en garde sur le fait qu'un versement massif en une fois expose au point d'entrée; l'échelonnement sur six mois lui a été recommandé et il l'accepte. Le devoir de conseil est tracé, l'écart avec sa demande initiale figure au dossier.",
+  ],
+  SUIVI_ANNUEL: [
+    "Point annuel. Performance conforme à l'attendu sur le fonds en euros, décevante sur la poche actions internationales. Le client ne souhaite pas arbitrer, il rappelle qu'il a un horizon à dix ans. Profil de risque réactualisé sans changement. Prochain versement programmé maintenu.",
+    "Revue de portefeuille au téléphone, à la demande du client. Sa situation a changé: départ à la retraite avancé de deux ans. L'allocation doit être sécurisée progressivement, un passage en gestion à horizon a été proposé et retenu. À formaliser au prochain rendez-vous physique.",
+    "Point annuel en agence. Le client est satisfait mais trouve les frais de gestion élevés au regard de ce que lui propose un acteur en ligne. Comparaison faite devant lui sur trois ans nets de frais. Il reste, sans enthousiasme. Vigilance sur ce dossier.",
+  ],
+  RECLAMATION: [
+    "Le client conteste des frais d'arbitrage qu'il estime ne pas avoir été annoncés. Vérification faite, ils figurent bien au document remis lors de la souscription, mais la formulation prête à confusion. Geste commercial demandé au siège, réponse attendue sous dix jours. Relation à préserver, le client est ancien et bien doté.",
+    "Retard de versement de quinze jours sur un rachat partiel demandé pour un besoin daté. Le client est légitimement mécontent. Explication donnée sur le délai de traitement, excuses présentées, dossier remonté au middle-office pour accélération. À rappeler dès que le virement est parti.",
+    "Le client conteste un arbitrage qu'il dit ne pas avoir demandé. Historique vérifié: l'ordre a bien été passé depuis son espace en ligne. Preuve transmise, tension retombée, mais la confiance est entamée. Prévoir un rendez-vous physique pour reprendre le dossier au calme.",
+  ],
+};
+
+const PROCHAINES_ACTIONS_ENTRETIEN = [
+  'Envoyer la simulation de déduction fiscale',
+  'Recontacter après réception de l’avis d’imposition',
+  'Formaliser le passage en gestion à horizon',
+  'Rappeler dès que le virement est parti',
+  'Préparer la clause bénéficiaire avec le service juridique',
+  'Relancer après la comparaison avec sa banque',
+];
+
+export const buildEntretiens = (
+  clients: ClientSeed[],
+  reference: Date,
+): EntretienSeed[] => {
+  const random = createRandom(161803);
+  const entretiens: EntretienSeed[] = [];
+
+  clients.forEach((client, indexClient) => {
+    // Un prospect a un seul entretien de découverte, un client en a deux ou trois.
+    const nombre =
+      client.statutRelation === 'PROSPECT' ? 1 : 2 + (indexClient % 2);
+
+    for (let index = 0; index < nombre; index += 1) {
+      const typeEntretien: EntretienSeed['typeEntretien'] =
+        index === 0
+          ? 'DECOUVERTE'
+          : index === 1
+            ? 'PROPOSITION'
+            : indexClient % 13 === 0
+              ? 'RECLAMATION'
+              : 'SUIVI_ANNUEL';
+
+      const joursAvant =
+        client.joursDepuisDernierEntretien + (nombre - 1 - index) * 120;
+      const date = new Date(reference.getTime() - joursAvant * 86_400_000);
+      const aUneSuite = index === nombre - 1 && indexClient % 3 === 0;
+
+      entretiens.push({
+        key: `entretien-${client.key}-${index + 1}`,
+        objet: pick(random, OBJETS_ENTRETIEN[typeEntretien]),
+        clientKey: client.key,
+        matriculeConseiller: client.matriculeConseiller,
+        codeAgence: client.codeAgence,
+        region: client.region,
+        agenceKey: client.agenceKey,
+        dateEntretien: date.toISOString(),
+        canal: pick(random, ['PHYSIQUE', 'VISIO', 'TELEPHONE'] as const),
+        typeEntretien,
+        compteRendu: pick(random, COMPTES_RENDUS_ENTRETIEN[typeEntretien]),
+        prochaineAction: aUneSuite ? pick(random, PROCHAINES_ACTIONS_ENTRETIEN) : null,
+        dateProchaineAction: aUneSuite
+          ? new Date(reference.getTime() + between(random, 3, 45) * 86_400_000)
+              .toISOString()
+              .slice(0, 10)
+          : null,
+        documentConseilRemis: typeEntretien === 'PROPOSITION',
+      });
+    }
+  });
+
+  return entretiens;
+};
+
+export type ContratSalarieSeed = {
+  key: string;
+  numero: string;
+  clientKey: string;
+  matriculeConseiller: string;
+  codeAgence: string;
+  region: RegionValue;
+  agenceKey: string;
+  produitCode: string;
+  dateEffet: string;
+  primeInitiale: number;
+  encours: number;
+  partUC: number;
+  modeGestion: 'LIBRE' | 'PILOTEE' | 'HORIZON';
+  statut: 'EN_SOUSCRIPTION' | 'ACTIF' | 'RACHETE' | 'RESILIE';
+};
+
+export const buildContratsSalaries = (
+  clients: ClientSeed[],
+  reference: Date,
+): ContratSalarieSeed[] => {
+  const random = createRandom(271828);
+  const contrats: ContratSalarieSeed[] = [];
+
+  clients.forEach((client, indexClient) => {
+    if (client.statutRelation === 'PROSPECT') {
+      return;
+    }
+
+    const nombre = client.segment === 'GRAND_PUBLIC' ? 1 : 1 + (indexClient % 2);
+
+    for (let index = 0; index < nombre; index += 1) {
+      const produit = PRODUITS[(indexClient + index) % PRODUITS.length];
+      const dateEffet = new Date(
+        reference.getTime() - between(random, 60, 1500) * 86_400_000,
+      );
+      const primeInitiale = Math.round(
+        (client.encoursTotal / nombre) * between(random, 0.6, 0.95),
+      );
+
+      contrats.push({
+        key: `contrat-sal-${client.key}-${index + 1}`,
+        numero: `S${(indexClient * 10 + index + 1).toString().padStart(8, '0')}`,
+        clientKey: client.key,
+        matriculeConseiller: client.matriculeConseiller,
+        codeAgence: client.codeAgence,
+        region: client.region,
+        agenceKey: client.agenceKey,
+        produitCode: produit.code,
+        dateEffet: dateEffet.toISOString().slice(0, 10),
+        primeInitiale,
+        encours: Math.round(primeInitiale * between(random, 0.92, 1.45)),
+        partUC: Number(
+          between(random, client.segment === 'GRAND_PUBLIC' ? 5 : 25, 70).toFixed(0),
+        ),
+        modeGestion: pick(random, ['LIBRE', 'PILOTEE', 'HORIZON'] as const),
+        statut: indexClient % 37 === 0 ? 'RACHETE' : 'ACTIF',
+      });
+    }
+  });
+
+  return contrats;
+};
+
+export type OpportuniteSalarieeSeed = {
+  key: string;
+  nom: string;
+  clientKey: string;
+  matriculeConseiller: string;
+  codeAgence: string;
+  region: RegionValue;
+  agenceKey: string;
+  produitCode: string;
+  etape:
+    | 'PROJET'
+    | 'RDV_DECOUVERTE'
+    | 'PROPOSITION'
+    | 'DOSSIER_TRANSMIS'
+    | 'SOUSCRIT'
+    | 'ABANDON';
+  montant: number;
+  dateCloture: string;
+};
+
+const ETAPES_SOUSCRIPTION = [
+  'PROJET',
+  'RDV_DECOUVERTE',
+  'PROPOSITION',
+  'DOSSIER_TRANSMIS',
+  'SOUSCRIT',
+  'ABANDON',
+] as const;
+
+// Une opportunité pour un client sur trois: le pipeline doit être lisible en kanban,
+// pas saturé. Les étapes sont réparties pour qu'aucune colonne ne soit vide.
+export const buildOpportunitesSalariees = (
+  clients: ClientSeed[],
+  reference: Date,
+): OpportuniteSalarieeSeed[] => {
+  const random = createRandom(577215);
+
+  return clients
+    .filter((_, index) => index % 3 === 0)
+    .map((client, index) => {
+      const produit = PRODUITS[index % PRODUITS.length];
+      const etape = ETAPES_SOUSCRIPTION[index % ETAPES_SOUSCRIPTION.length];
+
+      return {
+        key: `opportunite-sal-${client.key}`,
+        nom: `${produit.nom} - ${client.nomComplet}`,
+        clientKey: client.key,
+        matriculeConseiller: client.matriculeConseiller,
+        codeAgence: client.codeAgence,
+        region: client.region,
+        agenceKey: client.agenceKey,
+        produitCode: produit.code,
+        etape,
+        montant: Math.round(between(random, 8_000, 180_000)),
+        dateCloture: new Date(
+          reference.getTime() + between(random, -60, 90) * 86_400_000,
+        )
+          .toISOString()
+          .slice(0, 10),
+      };
+    });
+};
+
+export type EncoursSalarieSeed = {
+  key: string;
+  agenceKey: string;
+  codeAgence: string;
+  region: RegionValue;
+  produitCode: string;
+  mois: MoisSeed;
+  collecteBrute: number;
+  rachats: number;
+  collecteNette: number;
+  encoursFinMois: number;
+};
+
+// Une ligne par agence et par mois. Le montant dérive de la performance des conseillers
+// de l'agence, pas d'un tirage indépendant: sinon le classement des conseillers et les
+// chiffres de l'agence se contrediraient à l'écran.
+export const buildEncoursSalaries = (
+  agences: AgenceSeed[],
+  collaborateurs: CollaborateurSeed[],
+  moisListe: MoisSeed[],
+): EncoursSalarieSeed[] => {
+  const random = createRandom(141421);
+  const encours: EncoursSalarieSeed[] = [];
+
+  agences.forEach((agence, indexAgence) => {
+    const equipe = conseillersSalaries(collaborateurs).filter(
+      (conseiller) => conseiller.agenceKey === agence.key,
+    );
+    const performanceAgence = equipe.reduce(
+      (total, conseiller) => total + conseiller.performance,
+      0,
+    );
+    const produit = PRODUITS[indexAgence % PRODUITS.length];
+    let encoursCourant = 4_000_000 * performanceAgence;
+
+    for (const mois of moisListe) {
+      // Décembre concentre les versements de fin d'année, comme sur le réseau CGP.
+      const saison = mois.mois === 12 ? 1.9 : mois.mois === 1 ? 0.7 : 1;
+      const collecteBrute = Math.round(
+        120_000 * performanceAgence * saison * between(random, 0.8, 1.2),
+      );
+      const rachats = Math.round(collecteBrute * between(random, 0.35, 0.85));
+
+      encoursCourant += collecteBrute - rachats;
+
+      encours.push({
+        key: `encours-sal-${agence.codeAgence}-${mois.premierJour}`,
+        agenceKey: agence.key,
+        codeAgence: agence.codeAgence,
+        region: agence.region,
+        produitCode: produit.code,
+        mois,
+        collecteBrute,
+        rachats,
+        collecteNette: collecteBrute - rachats,
+        encoursFinMois: Math.round(encoursCourant),
+      });
+    }
+  });
+
+  return encours;
+};

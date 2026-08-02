@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   NOMBRE_CABINETS,
+  buildAgences,
+  buildClientsFinaux,
+  buildCollaborateurs,
+  buildContratsSalaries,
+  buildEncoursSalaries,
+  buildEntretiens,
+  buildOpportunitesSalariees,
+  conseillersSalaries,
   NOMBRE_MOIS_HISTORIQUE,
   buildCabinets,
   buildConseillers,
@@ -97,6 +105,76 @@ describe('générateurs', () => {
     );
 
     expect(cles.length).toBeGreaterThan(0);
+    expect(new Set(cles).size).toBe(cles.length);
+  });
+});
+
+describe('réseau salarié', () => {
+  const agences = buildAgences();
+  const collaborateurs = buildCollaborateurs(agences);
+  const clients = buildClientsFinaux(collaborateurs, agences);
+  const mois = buildMois(REFERENCE);
+
+  it('est déterministe', () => {
+    expect(buildAgences()).toEqual(agences);
+    expect(buildCollaborateurs(buildAgences())).toEqual(collaborateurs);
+    expect(buildClientsFinaux(collaborateurs, agences)).toEqual(clients);
+  });
+
+  it('couvre les six régions et hiérarchise le réseau', () => {
+    expect(new Set(agences.map((agence) => agence.region)).size).toBe(6);
+    expect(
+      collaborateurs.filter((c) => c.fonction === 'DIRECTEUR_REGIONAL'),
+    ).toHaveLength(6);
+    expect(
+      collaborateurs.filter((c) => c.fonction === 'RESPONSABLE_AGENCE'),
+    ).toHaveLength(agences.length);
+    expect(conseillersSalaries(collaborateurs)).toHaveLength(90);
+  });
+
+  it("pose les codes de cloisonnement sur chaque client, sans en oublier", () => {
+    for (const client of clients) {
+      expect(client.matriculeConseiller).not.toBe('');
+      expect(client.codeAgence).not.toBe('');
+      expect(client.region).toBeTruthy();
+    }
+  });
+
+  it("produit une ligne d'encours par agence et par mois", () => {
+    const lignes = buildEncoursSalaries(agences, collaborateurs, mois);
+    const cles = lignes.map((ligne) => `${ligne.codeAgence}|${ligne.mois.premierJour}`);
+
+    expect(lignes).toHaveLength(agences.length * mois.length);
+    expect(new Set(cles).size).toBe(cles.length);
+  });
+
+  // Sans écart de performance, le classement des conseillers et le futur suivi des
+  // objectifs sont plats: la démonstration ne montre rien.
+  it('étale la production entre les conseillers', () => {
+    const performances = conseillersSalaries(collaborateurs).map((c) => c.performance);
+
+    expect(Math.min(...performances)).toBeLessThan(0.75);
+    expect(Math.max(...performances)).toBeGreaterThan(1.25);
+    expect(performances.every((valeur) => valeur > 0)).toBe(true);
+  });
+
+  it('laisse des clients sans contact récent pour alimenter la relance', () => {
+    expect(
+      clients.filter((client) => client.joursDepuisDernierEntretien > 180).length,
+    ).toBeGreaterThanOrEqual(10);
+  });
+
+  it("n'attribue jamais deux fois la même clé sur le réseau salarié", () => {
+    const cles = [
+      ...agences.map((e) => e.key),
+      ...collaborateurs.map((e) => e.key),
+      ...clients.map((e) => e.key),
+      ...buildEntretiens(clients, REFERENCE).map((e) => e.key),
+      ...buildContratsSalaries(clients, REFERENCE).map((e) => e.key),
+      ...buildOpportunitesSalariees(clients, REFERENCE).map((e) => e.key),
+      ...buildEncoursSalaries(agences, collaborateurs, mois).map((e) => e.key),
+    ];
+
     expect(new Set(cles).size).toBe(cles.length);
   });
 });

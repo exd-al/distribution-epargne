@@ -7,6 +7,7 @@ import {
 } from 'twenty-sdk/define';
 
 import {
+  ENCOURS_CANAL,
   ENCOURS_COLLECTE_BRUTE,
   ENCOURS_COLLECTE_NETTE,
   ENCOURS_FAMILLE,
@@ -118,6 +119,23 @@ export default definePageLayout({
             aggregateOperation: AggregateOperations.SUM,
             groupByFieldMetadataUniversalIdentifier: ENCOURS_FAMILLE,
             displayLegend: true,
+          },
+        },
+        {
+          // Les deux réseaux côte à côte. Possible sans refonte du tableau de bord parce
+          // que l'encours mensuel reste la table de faits unique des deux canaux.
+          universalIdentifier: 'ca1acf04-0001-4000-9000-000000000007',
+          title: 'Collecte nette par canal de distribution',
+          type: 'GRAPH',
+          objectUniversalIdentifier: ENCOURS_MENSUEL_OBJECT_ID,
+          gridPosition: { row: 10, column: 0, rowSpan: 4, columnSpan: 12 },
+          configuration: {
+            configurationType: 'BAR_CHART',
+            aggregateFieldMetadataUniversalIdentifier: ENCOURS_COLLECTE_NETTE,
+            aggregateOperation: AggregateOperations.SUM,
+            primaryAxisGroupByFieldMetadataUniversalIdentifier: ENCOURS_CANAL,
+            layout: 'VERTICAL',
+            displayLegend: false,
           },
         },
       ],

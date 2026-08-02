@@ -10,12 +10,16 @@ import {
 import {
   CLIENT_MATRICULE_CONSEILLER,
   CONTRAT_MATRICULE_CONSEILLER,
+  OBJECTIF_MATRICULE_CONSEILLER,
+  REMUNERATION_MATRICULE_CONSEILLER,
   ENTRETIEN_MATRICULE_CONSEILLER,
   MEMBER_MATRICULE,
   OPPORTUNITE_MATRICULE_CONSEILLER,
 } from 'src/constants/field-ids';
 import {
   AGENCE_OBJECT_ID,
+  OBJECTIF_OBJECT_ID,
+  REMUNERATION_OBJECT_ID,
   CAMPAGNE_OBJECT_ID,
   CLIENT_FINAL_OBJECT_ID,
   COLLABORATEUR_OBJECT_ID,
@@ -121,6 +125,20 @@ export default defineRole({
       canSoftDeleteObjectRecords: false,
       canDestroyObjectRecords: false,
     },
+    {
+      objectUniversalIdentifier: OBJECTIF_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
+    {
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
   ],
   // Aucun de ces objets ne porte de relation vers le membre du workspace: le
   // rattachement passe par le collaborateur. On ne peut donc pas doubler ces prédicats
@@ -151,6 +169,18 @@ export default defineRole({
       universalIdentifier: identifiantPredicat(ROLE_CONSEILLER_SALARIE_ID, 4),
       objectUniversalIdentifier: CONTRAT_OBJECT_ID,
       fieldUniversalIdentifier: CONTRAT_MATRICULE_CONSEILLER,
+      perimetreFieldUniversalIdentifier: MEMBER_MATRICULE,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_CONSEILLER_SALARIE_ID, 5),
+      objectUniversalIdentifier: OBJECTIF_OBJECT_ID,
+      fieldUniversalIdentifier: OBJECTIF_MATRICULE_CONSEILLER,
+      perimetreFieldUniversalIdentifier: MEMBER_MATRICULE,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_CONSEILLER_SALARIE_ID, 6),
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      fieldUniversalIdentifier: REMUNERATION_MATRICULE_CONSEILLER,
       perimetreFieldUniversalIdentifier: MEMBER_MATRICULE,
     }),
   ],

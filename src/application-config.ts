@@ -27,5 +27,21 @@ export default defineApplication({
       value: 60,
       isSecret: false,
     },
+    SEUIL_DECLENCHEMENT_VARIABLE: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000012',
+      description:
+        "Taux d'atteinte pondéré en dessous duquel aucune part variable n'est due, en pourcentage.",
+      type: FieldType.NUMBER,
+      value: 80,
+      isSecret: false,
+    },
+    PLAFOND_ATTEINTE_VARIABLE: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000013',
+      description:
+        "Taux d'atteinte au-delà duquel la part variable cesse de progresser, en pourcentage.",
+      type: FieldType.NUMBER,
+      value: 150,
+      isSecret: false,
+    },
   },
 });

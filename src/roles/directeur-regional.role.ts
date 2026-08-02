@@ -16,10 +16,14 @@ import {
   ENCOURS_REGION,
   ENTRETIEN_REGION,
   MEMBER_PERIMETRE_REGIONS,
+  OBJECTIF_REGION,
+  REMUNERATION_REGION,
   OPPORTUNITE_REGION,
 } from 'src/constants/field-ids';
 import {
   AGENCE_OBJECT_ID,
+  OBJECTIF_OBJECT_ID,
+  REMUNERATION_OBJECT_ID,
   CAMPAGNE_OBJECT_ID,
   CLIENT_FINAL_OBJECT_ID,
   COLLABORATEUR_OBJECT_ID,
@@ -153,6 +157,20 @@ export default defineRole({
       canSoftDeleteObjectRecords: false,
       canDestroyObjectRecords: false,
     },
+    {
+      objectUniversalIdentifier: OBJECTIF_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: true,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
+    {
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
   ],
   rowLevelPermissionPredicates: [
     predicatPerimetre({
@@ -203,6 +221,18 @@ export default defineRole({
       universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 8),
       objectUniversalIdentifier: ENCOURS_MENSUEL_OBJECT_ID,
       fieldUniversalIdentifier: ENCOURS_REGION,
+      perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 9),
+      objectUniversalIdentifier: OBJECTIF_OBJECT_ID,
+      fieldUniversalIdentifier: OBJECTIF_REGION,
+      perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_DIRECTEUR_REGIONAL_ID, 10),
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      fieldUniversalIdentifier: REMUNERATION_REGION,
       perimetreFieldUniversalIdentifier: MEMBER_PERIMETRE_REGIONS,
     }),
   ],

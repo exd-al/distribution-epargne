@@ -22,7 +22,9 @@ import {
   buildContratsSalaries,
   buildEncoursSalaries,
   buildEntretiens,
+  buildObjectifs,
   buildOpportunitesSalariees,
+  buildRemunerations,
   conseillersSalaries,
   buildCampagnes,
   buildContrats,
@@ -117,6 +119,13 @@ const main = async () => {
   const contratsSalaries = buildContratsSalaries(clients, REFERENCE);
   const opportunitesSalariees = buildOpportunitesSalariees(clients, REFERENCE);
   const encoursSalaries = buildEncoursSalaries(agences, collaborateurs, moisListe);
+  const objectifs = buildObjectifs(
+    collaborateurs,
+    agences,
+    contratsSalaries,
+    REFERENCE,
+  );
+  const remunerations = buildRemunerations(objectifs, collaborateurs);
 
   const inspecteurPourCabinet = (index: number) =>
     inspecteurs[index % inspecteurs.length].id;
@@ -519,6 +528,74 @@ const main = async () => {
     })),
   );
 
+
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Objectifs',
+    'ObjectifCreateInput',
+    objectifs.map((objectif) => {
+      const taux =
+        objectif.cible > 0
+          ? Number(((objectif.realise / objectif.cible) * 100).toFixed(1))
+          : 0;
+
+      return {
+        id: stableId(objectif.key),
+        libelle: objectif.libelle,
+        niveau: objectif.niveau,
+        indicateur: 'COLLECTE_NETTE',
+        periodicite: 'TRIMESTRIEL',
+        canalDistribution: 'SALARIE',
+        moisDebut: objectif.trimestre.debut,
+        moisFin: objectif.trimestre.fin,
+        cibleMontant: euros(objectif.cible),
+        realiseMontant: euros(objectif.realise),
+        tauxAtteinte: taux,
+        ecart: euros(objectif.realise - objectif.cible),
+        statutAtteinte:
+          taux < 80
+            ? 'EN_RETARD'
+            : taux < 100
+              ? 'EN_LIGNE'
+              : taux < 110
+                ? 'ATTEINT'
+                : 'DEPASSE',
+        poidsVariable: objectif.poids,
+        collaborateurId: objectif.collaborateurKey
+          ? stableId(objectif.collaborateurKey)
+          : null,
+        agenceId: objectif.agenceKey ? stableId(objectif.agenceKey) : null,
+        codeAgence: objectif.codeAgence,
+        matriculeConseiller: objectif.matriculeConseiller,
+        regionCommerciale: objectif.region,
+      };
+    }),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'RemunerationsVariables',
+    'RemunerationVariableCreateInput',
+    remunerations.map((remuneration) => ({
+      id: stableId(remuneration.key),
+      libelle: remuneration.libelle,
+      periodicite: 'TRIMESTRIEL',
+      moisDebut: remuneration.trimestre.debut,
+      moisFin: remuneration.trimestre.fin,
+      tauxAtteintePondere: remuneration.taux,
+      baseCalcul: euros(remuneration.base),
+      montantVariable: euros(remuneration.montant),
+      statut: remuneration.statut,
+      collaborateurId: stableId(remuneration.collaborateurKey),
+      agenceId: stableId(remuneration.agenceKey),
+      codeAgence: remuneration.codeAgence,
+      matriculeConseiller: remuneration.matriculeConseiller,
+      regionCommerciale: remuneration.region,
+    })),
+  );
 
   // Les trois personas du réseau salarié. Sans leurs codes de périmètre, le serveur
   // retire les prédicats correspondants et chacun voit tout le workspace: la

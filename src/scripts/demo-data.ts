@@ -1145,12 +1145,18 @@ export const buildContratsSalaries = (
       return;
     }
 
-    const nombre = client.segment === 'GRAND_PUBLIC' ? 1 : 1 + (indexClient % 2);
+    // Deux à quatre contrats par client: en dessous, la production trimestrielle d'un
+    // conseiller repose sur trop peu d'affaires et son taux d'atteinte passe de 0 à 300 %
+    // d'un trimestre à l'autre, ce qui ne ressemble à aucun réseau réel.
+    const nombre = client.segment === 'GRAND_PUBLIC' ? 2 : 3 + (indexClient % 2);
 
     for (let index = 0; index < nombre; index += 1) {
       const produit = PRODUITS[(indexClient + index) % PRODUITS.length];
+      // Concentrée sur les quatre derniers trimestres: étalée sur plusieurs années,
+      // la production trimestrielle d'un conseiller tomberait souvent à zéro et le
+      // suivi des objectifs n'aurait rien à montrer.
       const dateEffet = new Date(
-        reference.getTime() - between(random, 60, 1500) * 86_400_000,
+        reference.getTime() - between(random, 20, 420) * 86_400_000,
       );
       const primeInitiale = Math.round(
         (client.encoursTotal / nombre) * between(random, 0.6, 0.95),
@@ -1304,4 +1310,217 @@ export const buildEncoursSalaries = (
   });
 
   return encours;
+};
+
+export type TrimestreSeed = {
+  cle: string;
+  libelle: string;
+  debut: string;
+  fin: string;
+};
+
+// Les quatre derniers trimestres révolus, du plus ancien au plus récent.
+export const buildTrimestres = (reference: Date): TrimestreSeed[] =>
+  Array.from({ length: 4 }, (_, index) => {
+    const trimestreCourant = Math.floor(reference.getUTCMonth() / 3);
+    const debut = new Date(
+      Date.UTC(reference.getUTCFullYear(), (trimestreCourant - 4 + index) * 3, 1),
+    );
+    const fin = new Date(
+      Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth() + 3, 0),
+    );
+    const rang = Math.floor(debut.getUTCMonth() / 3) + 1;
+
+    return {
+      cle: `${debut.getUTCFullYear()}-T${rang}`,
+      libelle: `T${rang} ${debut.getUTCFullYear()}`,
+      debut: debut.toISOString().slice(0, 10),
+      fin: fin.toISOString().slice(0, 10),
+    };
+  });
+
+export type ObjectifSeed = {
+  key: string;
+  libelle: string;
+  niveau: 'CONSEILLER' | 'AGENCE' | 'REGION' | 'RESEAU';
+  trimestre: TrimestreSeed;
+  matriculeConseiller: string | null;
+  codeAgence: string | null;
+  region: RegionValue | null;
+  collaborateurKey: string | null;
+  agenceKey: string | null;
+  cible: number;
+  realise: number;
+  poids: number;
+};
+
+// La cible est déduite de la production réellement générée, pas tirée au hasard: on vise
+// un taux d'atteinte donné et on en déduit la cible. C'est le seul moyen d'obtenir une
+// démonstration où le classement des conseillers, les alertes et le variable racontent la
+// même histoire que les contrats, et où le recalcul nocturne retombe sur ses pieds.
+export const buildObjectifs = (
+  collaborateurs: CollaborateurSeed[],
+  agences: AgenceSeed[],
+  contrats: ContratSalarieSeed[],
+  reference: Date,
+): ObjectifSeed[] => {
+  const random = createRandom(112358);
+  const trimestres = buildTrimestres(reference);
+  const objectifs: ObjectifSeed[] = [];
+
+  const productionSur = (
+    trimestre: TrimestreSeed,
+    predicat: (contrat: ContratSalarieSeed) => boolean,
+  ) =>
+    contrats
+      .filter(
+        (contrat) =>
+          contrat.dateEffet >= trimestre.debut &&
+          contrat.dateEffet <= trimestre.fin &&
+          predicat(contrat),
+      )
+      .reduce((total, contrat) => total + contrat.primeInitiale, 0);
+
+  const cibleDepuis = (realise: number, tauxVise: number) =>
+    tauxVise > 0 ? Math.max(1000, Math.round((realise * 100) / tauxVise)) : 1000;
+
+  // La cible d'un conseiller est assise sur sa production moyenne, pas sur celle du
+  // trimestre visé: sinon la cible suivrait le réalisé et le taux d'atteinte vaudrait
+  // toujours la même chose. C'est la variation d'un trimestre à l'autre qui doit se voir.
+  const moyenneTrimestrielle = new Map(
+    conseillersSalaries(collaborateurs).map((conseiller) => [
+      conseiller.matricule,
+      trimestres.reduce(
+        (total, trimestre) =>
+          total +
+          productionSur(
+            trimestre,
+            (contrat) => contrat.matriculeConseiller === conseiller.matricule,
+          ),
+        0,
+      ) / trimestres.length,
+    ]),
+  );
+
+  for (const trimestre of trimestres) {
+    for (const conseiller of conseillersSalaries(collaborateurs)) {
+      const realise = productionSur(
+        trimestre,
+        (contrat) => contrat.matriculeConseiller === conseiller.matricule,
+      );
+      // Une cible est une ambition: on la pose légèrement au-dessus de la moyenne.
+      const tauxVise = Math.round(between(random, 88, 112));
+
+      objectifs.push({
+        key: `objectif-conseiller-${conseiller.matricule}-${trimestre.cle}`,
+        libelle: `${conseiller.nomComplet} - ${trimestre.libelle}`,
+        niveau: 'CONSEILLER',
+        trimestre,
+        matriculeConseiller: conseiller.matricule,
+        codeAgence: conseiller.codeAgence,
+        region: conseiller.region,
+        collaborateurKey: conseiller.key,
+        agenceKey: conseiller.agenceKey,
+        cible: cibleDepuis(
+          moyenneTrimestrielle.get(conseiller.matricule) ?? 0,
+          tauxVise,
+        ),
+        realise,
+        poids: 1,
+      });
+    }
+
+    for (const agence of agences) {
+      const realise = productionSur(
+        trimestre,
+        (contrat) => contrat.codeAgence === agence.codeAgence,
+      );
+      const moyenneAgence =
+        trimestres.reduce(
+          (total, autre) =>
+            total +
+            productionSur(autre, (contrat) => contrat.codeAgence === agence.codeAgence),
+          0,
+        ) / trimestres.length;
+      const tauxVise = Math.round(between(random, 92, 108));
+
+      objectifs.push({
+        key: `objectif-agence-${agence.codeAgence}-${trimestre.cle}`,
+        libelle: `${agence.nom} - ${trimestre.libelle}`,
+        niveau: 'AGENCE',
+        trimestre,
+        matriculeConseiller: null,
+        codeAgence: agence.codeAgence,
+        region: agence.region,
+        collaborateurKey: null,
+        agenceKey: agence.key,
+        cible: cibleDepuis(moyenneAgence, tauxVise),
+        realise,
+        poids: 1,
+      });
+    }
+  }
+
+  return objectifs;
+};
+
+export type RemunerationSeed = {
+  key: string;
+  libelle: string;
+  collaborateurKey: string;
+  matriculeConseiller: string;
+  codeAgence: string;
+  region: RegionValue;
+  agenceKey: string;
+  trimestre: TrimestreSeed;
+  base: number;
+  taux: number;
+  montant: number;
+  statut: 'SIMULEE' | 'VALIDEE' | 'PAYEE';
+};
+
+// Le variable reprend le taux de l'objectif du conseiller, avec le seuil et le plafond
+// que le traitement applique. Les trimestres passés sont payés, le dernier reste simulé:
+// c'est ce qui rend la démonstration du recalcul lisible.
+export const buildRemunerations = (
+  objectifs: ObjectifSeed[],
+  collaborateurs: CollaborateurSeed[],
+  seuil = 80,
+  plafond = 150,
+): RemunerationSeed[] => {
+  const parMatricule = new Map(
+    collaborateurs.map((collaborateur) => [collaborateur.matricule, collaborateur]),
+  );
+  const trimestres = [
+    ...new Set(objectifs.map((objectif) => objectif.trimestre.cle)),
+  ];
+  const dernierTrimestre = trimestres.at(-1);
+
+  return objectifs
+    .filter((objectif) => objectif.niveau === 'CONSEILLER')
+    .map((objectif) => {
+      const conseiller = parMatricule.get(objectif.matriculeConseiller ?? '');
+      const taux =
+        objectif.cible > 0
+          ? Number(((objectif.realise / objectif.cible) * 100).toFixed(1))
+          : 0;
+      const base = 2_500;
+
+      return {
+        key: `remuneration-${objectif.matriculeConseiller}-${objectif.trimestre.cle}`,
+        libelle: `${conseiller?.nomComplet ?? ''} - ${objectif.trimestre.libelle}`,
+        collaborateurKey: objectif.collaborateurKey ?? '',
+        matriculeConseiller: objectif.matriculeConseiller ?? '',
+        codeAgence: objectif.codeAgence ?? '',
+        region: objectif.region as RegionValue,
+        agenceKey: objectif.agenceKey ?? '',
+        trimestre: objectif.trimestre,
+        base,
+        taux,
+        montant:
+          taux < seuil ? 0 : Math.round((base * Math.min(taux, plafond)) / 100),
+        statut:
+          objectif.trimestre.cle === dernierTrimestre ? 'SIMULEE' : 'PAYEE',
+      };
+    });
 };

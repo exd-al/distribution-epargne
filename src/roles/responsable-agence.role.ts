@@ -15,10 +15,17 @@ import {
   ENCOURS_CODE_AGENCE,
   ENTRETIEN_CODE_AGENCE,
   MEMBER_CODE_AGENCE,
+  OBJECTIF_CODE_AGENCE,
   OPPORTUNITE_CODE_AGENCE,
+  REMUNERATION_BASE,
+  REMUNERATION_CODE_AGENCE,
+  REMUNERATION_COMMENTAIRE,
+  REMUNERATION_MONTANT,
 } from 'src/constants/field-ids';
 import {
   AGENCE_OBJECT_ID,
+  OBJECTIF_OBJECT_ID,
+  REMUNERATION_OBJECT_ID,
   CAMPAGNE_OBJECT_ID,
   CLIENT_FINAL_OBJECT_ID,
   COLLABORATEUR_OBJECT_ID,
@@ -123,6 +130,42 @@ export default defineRole({
       canSoftDeleteObjectRecords: false,
       canDestroyObjectRecords: false,
     },
+    {
+      objectUniversalIdentifier: OBJECTIF_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: true,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
+    {
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      canReadObjectRecords: true,
+      canUpdateObjectRecords: false,
+      canSoftDeleteObjectRecords: false,
+      canDestroyObjectRecords: false,
+    },
+  ],
+  // Le responsable pilote l'atteinte de son équipe, pas sa paie: il voit le taux, jamais
+  // le montant. Masquer le champ est plus sûr que compter sur la discipline d'affichage.
+  fieldPermissions: [
+    {
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      fieldUniversalIdentifier: REMUNERATION_MONTANT,
+      canReadFieldValue: false,
+      canUpdateFieldValue: false,
+    },
+    {
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      fieldUniversalIdentifier: REMUNERATION_BASE,
+      canReadFieldValue: false,
+      canUpdateFieldValue: false,
+    },
+    {
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      fieldUniversalIdentifier: REMUNERATION_COMMENTAIRE,
+      canReadFieldValue: false,
+      canUpdateFieldValue: false,
+    },
   ],
   rowLevelPermissionPredicates: [
     predicatPerimetre({
@@ -166,6 +209,18 @@ export default defineRole({
       universalIdentifier: identifiantPredicat(ROLE_RESPONSABLE_AGENCE_ID, 7),
       objectUniversalIdentifier: AGENCE_OBJECT_ID,
       fieldUniversalIdentifier: AGENCE_CODE,
+      perimetreFieldUniversalIdentifier: MEMBER_CODE_AGENCE,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_RESPONSABLE_AGENCE_ID, 8),
+      objectUniversalIdentifier: OBJECTIF_OBJECT_ID,
+      fieldUniversalIdentifier: OBJECTIF_CODE_AGENCE,
+      perimetreFieldUniversalIdentifier: MEMBER_CODE_AGENCE,
+    }),
+    predicatPerimetre({
+      universalIdentifier: identifiantPredicat(ROLE_RESPONSABLE_AGENCE_ID, 9),
+      objectUniversalIdentifier: REMUNERATION_OBJECT_ID,
+      fieldUniversalIdentifier: REMUNERATION_CODE_AGENCE,
       perimetreFieldUniversalIdentifier: MEMBER_CODE_AGENCE,
     }),
   ],

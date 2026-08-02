@@ -337,3 +337,125 @@ export const COLLABORATEUR_REMUNERATIONS =
   'ca1ac00a-0000-4000-8000-000000000027';
 export const AGENCE_OBJECTIFS = 'ca1ac009-0000-4000-8000-000000000026';
 export const AGENCE_REMUNERATIONS = 'ca1ac009-0000-4000-8000-000000000027';
+
+// ---------------------------------------------------------------------------
+// Self-service CGP: demandes, conformité déposée, sollicitations, rétrocessions
+//
+// Les pièces ne passent pas par l'objet standard `attachment`: ses permissions sont
+// globales et un prédicat ne remonte pas jusqu'à l'enregistrement cible, donc ouvrir
+// l'écriture d'attachment à un cabinet lui ouvrirait toutes les pièces du workspace.
+// Les champs FILES portés par la ligne héritent au contraire de son cloisonnement.
+// ---------------------------------------------------------------------------
+
+// Demande d'entrée ou d'évolution d'un distributeur. Un seul objet, discriminé par
+// `typeDemande`: cycle de vie, acteurs et vues sont les mêmes pour un agrément, une
+// convention ou une habilitation produit.
+export const DEMANDE_REFERENCE = 'ca1ac00f-0000-4000-8000-000000000001';
+export const DEMANDE_TYPE = 'ca1ac00f-0000-4000-8000-000000000002';
+export const DEMANDE_STATUT = 'ca1ac00f-0000-4000-8000-000000000003';
+export const DEMANDE_SOURCE = 'ca1ac00f-0000-4000-8000-000000000004';
+export const DEMANDE_DATE_SOUMISSION = 'ca1ac00f-0000-4000-8000-000000000005';
+export const DEMANDE_DATE_DECISION = 'ca1ac00f-0000-4000-8000-000000000006';
+export const DEMANDE_RAISON_SOCIALE = 'ca1ac00f-0000-4000-8000-000000000007';
+export const DEMANDE_NUMERO_ORIAS = 'ca1ac00f-0000-4000-8000-000000000008';
+export const DEMANDE_EMAIL_CONTACT = 'ca1ac00f-0000-4000-8000-000000000009';
+export const DEMANDE_TELEPHONE_CONTACT =
+  'ca1ac00f-0000-4000-8000-000000000010';
+export const DEMANDE_REGION = 'ca1ac00f-0000-4000-8000-000000000011';
+export const DEMANDE_GAMMES = 'ca1ac00f-0000-4000-8000-000000000012';
+// Deux champs de texte et non un seul: `messageAuCabinet` est rendu au CGP, la note
+// d'instruction lui est masquée par une permission de champ. Masquer est plus sûr que
+// compter sur la discipline de saisie dans un champ unique.
+export const DEMANDE_MESSAGE_CABINET = 'ca1ac00f-0000-4000-8000-000000000013';
+export const DEMANDE_NOTE_INSTRUCTION = 'ca1ac00f-0000-4000-8000-000000000014';
+export const DEMANDE_MOTIF_REFUS = 'ca1ac00f-0000-4000-8000-000000000015';
+export const DEMANDE_PIECES = 'ca1ac00f-0000-4000-8000-000000000016';
+export const DEMANDE_DONNEES_BRUTES = 'ca1ac00f-0000-4000-8000-000000000017';
+export const DEMANDE_CABINET = 'ca1ac00f-0000-4000-8000-000000000018';
+export const DEMANDE_PARTENAIRE_USER = 'ca1ac00f-0000-4000-8000-000000000019';
+export const DEMANDE_INSPECTEUR = 'ca1ac00f-0000-4000-8000-000000000020';
+export const DEMANDE_CONVENTION_ISSUE = 'ca1ac00f-0000-4000-8000-000000000021';
+export const DEMANDE_HABILITATION_ISSUE =
+  'ca1ac00f-0000-4000-8000-000000000022';
+
+// Sollicitation: le flux courant de la relation cabinet, à SLA et volumétrie sans
+// rapport avec ceux d'une demande, d'où un objet distinct.
+export const SOLLICITATION_REFERENCE = 'ca1ac010-0000-4000-8000-000000000001';
+export const SOLLICITATION_TYPE = 'ca1ac010-0000-4000-8000-000000000002';
+export const SOLLICITATION_OBJET = 'ca1ac010-0000-4000-8000-000000000003';
+export const SOLLICITATION_MESSAGE = 'ca1ac010-0000-4000-8000-000000000004';
+export const SOLLICITATION_STATUT = 'ca1ac010-0000-4000-8000-000000000005';
+export const SOLLICITATION_PRIORITE = 'ca1ac010-0000-4000-8000-000000000006';
+export const SOLLICITATION_DATE_OUVERTURE =
+  'ca1ac010-0000-4000-8000-000000000007';
+export const SOLLICITATION_DATE_ECHEANCE =
+  'ca1ac010-0000-4000-8000-000000000008';
+export const SOLLICITATION_DATE_RESOLUTION =
+  'ca1ac010-0000-4000-8000-000000000009';
+export const SOLLICITATION_HORS_SLA = 'ca1ac010-0000-4000-8000-000000000010';
+export const SOLLICITATION_REPONSE = 'ca1ac010-0000-4000-8000-000000000011';
+export const SOLLICITATION_REGION = 'ca1ac010-0000-4000-8000-000000000012';
+export const SOLLICITATION_CABINET = 'ca1ac010-0000-4000-8000-000000000013';
+export const SOLLICITATION_PARTENAIRE_USER =
+  'ca1ac010-0000-4000-8000-000000000014';
+export const SOLLICITATION_INSPECTEUR = 'ca1ac010-0000-4000-8000-000000000015';
+export const SOLLICITATION_CAMPAGNE = 'ca1ac010-0000-4000-8000-000000000016';
+
+// Rétrocession: symétrique d'`encoursMensuel` côté commissions, alimentée par le SI.
+export const RETROCESSION_LIBELLE = 'ca1ac011-0000-4000-8000-000000000001';
+export const RETROCESSION_MOIS = 'ca1ac011-0000-4000-8000-000000000002';
+export const RETROCESSION_ASSIETTE = 'ca1ac011-0000-4000-8000-000000000003';
+export const RETROCESSION_TAUX = 'ca1ac011-0000-4000-8000-000000000004';
+export const RETROCESSION_MONTANT_BRUT = 'ca1ac011-0000-4000-8000-000000000005';
+export const RETROCESSION_MONTANT_NET = 'ca1ac011-0000-4000-8000-000000000006';
+export const RETROCESSION_STATUT = 'ca1ac011-0000-4000-8000-000000000007';
+export const RETROCESSION_DATE_PAIEMENT =
+  'ca1ac011-0000-4000-8000-000000000008';
+export const RETROCESSION_REFERENCE_REGLEMENT =
+  'ca1ac011-0000-4000-8000-000000000009';
+export const RETROCESSION_REGION = 'ca1ac011-0000-4000-8000-000000000010';
+export const RETROCESSION_CABINET = 'ca1ac011-0000-4000-8000-000000000011';
+export const RETROCESSION_PRODUIT = 'ca1ac011-0000-4000-8000-000000000012';
+export const RETROCESSION_PARTENAIRE_USER =
+  'ca1ac011-0000-4000-8000-000000000013';
+export const RETROCESSION_INSPECTEUR = 'ca1ac011-0000-4000-8000-000000000014';
+
+// Extensions de l'habilitation: elle devient le support de la conformité déclarative.
+// Pas d'objet `documentConformite` séparé, un document de conformité est l'habilitation
+// elle-même avec sa pièce et son circuit de validation.
+export const HABILITATION_FICHIER = 'ca1ac002-0000-4000-8000-000000000009';
+export const HABILITATION_STATUT_VALIDATION =
+  'ca1ac002-0000-4000-8000-000000000010';
+export const HABILITATION_DATE_DEPOT = 'ca1ac002-0000-4000-8000-000000000011';
+export const HABILITATION_COMMENTAIRE_VALIDATION =
+  'ca1ac002-0000-4000-8000-000000000012';
+export const HABILITATION_DEPOSE_PAR = 'ca1ac002-0000-4000-8000-000000000013';
+// Pivot de cloisonnement, recopié depuis le cabinet: sans lui le partenaire ne peut pas
+// être ramené à ses propres pièces, un prédicat ne traversant pas la relation cabinet.
+export const HABILITATION_PARTENAIRE_USER =
+  'ca1ac002-0000-4000-8000-000000000014';
+export const HABILITATION_REGION = 'ca1ac002-0000-4000-8000-000000000015';
+export const HABILITATION_DEMANDE = 'ca1ac002-0000-4000-8000-000000000016';
+
+// Relations inverses portées par les objets déjà en place.
+export const COMPANY_DEMANDES = 'ca1ac0c0-0000-4000-8000-000000000016';
+export const COMPANY_SOLLICITATIONS = 'ca1ac0c0-0000-4000-8000-000000000017';
+export const COMPANY_RETROCESSIONS = 'ca1ac0c0-0000-4000-8000-000000000018';
+export const CONVENTION_DEMANDE = 'ca1ac001-0000-4000-8000-000000000008';
+export const PRODUIT_RETROCESSIONS = 'ca1ac003-0000-4000-8000-000000000012';
+export const CAMPAGNE_SOLLICITATIONS = 'ca1ac006-0000-4000-8000-000000000011';
+
+export const MEMBER_DEMANDES_PARTENAIRE = 'ca1ac0e0-0000-4000-8000-000000000020';
+export const MEMBER_DEMANDES_INSTRUITES = 'ca1ac0e0-0000-4000-8000-000000000021';
+export const MEMBER_SOLLICITATIONS_PARTENAIRE =
+  'ca1ac0e0-0000-4000-8000-000000000022';
+export const MEMBER_SOLLICITATIONS_ASSIGNEES =
+  'ca1ac0e0-0000-4000-8000-000000000023';
+export const MEMBER_RETROCESSIONS_PARTENAIRE =
+  'ca1ac0e0-0000-4000-8000-000000000024';
+export const MEMBER_RETROCESSIONS_INSPECTEES =
+  'ca1ac0e0-0000-4000-8000-000000000025';
+export const MEMBER_HABILITATIONS_DEPOSEES =
+  'ca1ac0e0-0000-4000-8000-000000000026';
+export const MEMBER_HABILITATIONS_PARTENAIRE =
+  'ca1ac0e0-0000-4000-8000-000000000027';

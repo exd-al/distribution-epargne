@@ -55,3 +55,11 @@ export const REGIONS = [
 ] as const;
 
 export type RegionValue = (typeof REGIONS)[number]['value'];
+
+// Index du self-service CGP. Même convention: le deuxième groupe reprend le rang de
+// l'objet porteur.
+export const INDEX_DEMANDE_REFERENCE = 'ca1acf09-000f-4000-8000-000000000001';
+export const INDEX_SOLLICITATION_REFERENCE =
+  'ca1acf09-0010-4000-8000-000000000001';
+export const INDEX_RETROCESSION_CABINET_MOIS =
+  'ca1acf09-0011-4000-8000-000000000001';

@@ -43,5 +43,21 @@ export default defineApplication({
       value: 150,
       isSecret: false,
     },
+    SECRET_FORMULAIRE_PUBLIC: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000014',
+      description:
+        "Secret partagé exigé en en-tête des routes publiques de dépôt. Une route non authentifiée n'accepte pas de clé d'API: c'est le seul contrôle disponible.",
+      type: FieldType.TEXT,
+      value: 'a-remplacer-en-production',
+      isSecret: true,
+    },
+    SLA_SOLLICITATION_HEURES: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000015',
+      description:
+        "Délai de traitement d'une sollicitation, en heures, au-delà duquel elle est marquée hors SLA.",
+      type: FieldType.NUMBER,
+      value: 48,
+      isSecret: false,
+    },
   },
 });

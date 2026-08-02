@@ -70,3 +70,57 @@ export type FamilleProduit = (typeof FAMILLES_PRODUIT)[number];
 export type TypeHabilitation = (typeof TYPES_HABILITATION)[number];
 export type StatutContrat = (typeof STATUTS_CONTRAT)[number];
 export type CanalVisite = (typeof CANAUX_VISITE)[number];
+
+// Self-service CGP.
+export const TYPES_DEMANDE = [
+  'AGREMENT',
+  'CONVENTION',
+  'HABILITATION_PRODUIT',
+  'MODIFICATION_COORDONNEES',
+  'RESILIATION',
+] as const;
+export const STATUTS_DEMANDE = [
+  'RECUE',
+  'EN_INSTRUCTION',
+  'COMPLEMENT_REQUIS',
+  'VALIDEE',
+  'REFUSEE',
+  'ANNULEE',
+  'CLOTUREE',
+] as const;
+export const SOURCES_DEMANDE = [
+  'FORMULAIRE_PUBLIC',
+  'ESPACE_CGP',
+  'INSPECTEUR',
+  'EMAIL',
+] as const;
+export const TYPES_SOLLICITATION = [
+  'INFORMATION',
+  'SUPPORT_TECHNIQUE',
+  'DOCUMENTATION',
+  'INSCRIPTION_EVENEMENT',
+  'RECLAMATION',
+] as const;
+export const STATUTS_SOLLICITATION = [
+  'OUVERTE',
+  'EN_COURS',
+  'EN_ATTENTE_CABINET',
+  'RESOLUE',
+  'CLOTUREE',
+] as const;
+export const PRIORITES_SOLLICITATION = ['BASSE', 'NORMALE', 'HAUTE'] as const;
+export const STATUTS_RETROCESSION = ['A_PAYER', 'PAYEE', 'SUSPENDUE'] as const;
+export const STATUTS_VALIDATION_PIECE = [
+  'NON_REQUISE',
+  'A_VALIDER',
+  'VALIDEE',
+  'REJETEE',
+] as const;
+
+export type TypeDemande = (typeof TYPES_DEMANDE)[number];
+export type StatutDemande = (typeof STATUTS_DEMANDE)[number];
+export type TypeSollicitation = (typeof TYPES_SOLLICITATION)[number];
+export type StatutSollicitation = (typeof STATUTS_SOLLICITATION)[number];
+export type StatutRetrocession = (typeof STATUTS_RETROCESSION)[number];
+export type StatutValidationPiece =
+  (typeof STATUTS_VALIDATION_PIECE)[number];

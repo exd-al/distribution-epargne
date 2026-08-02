@@ -36,6 +36,14 @@ export const MEMBER_CONTRATS_PARTENAIRE =
 export const MEMBER_ENCOURS_INSPECTES = 'ca1ac0e0-0000-4000-8000-000000000015';
 export const MEMBER_ENCOURS_PARTENAIRE = 'ca1ac0e0-0000-4000-8000-000000000016';
 
+// Périmètre de l'utilisateur, lu par les prédicats de cloisonnement. Ces champs sont
+// scalaires et non des relations: un prédicat compare un champ de l'enregistrement à la
+// valeur portée ici par le membre appelant, et Twenty ne sait pas traverser une relation
+// pour cela. Ils sont projetés depuis la fiche collaborateur, jamais saisis à la main.
+export const MEMBER_PERIMETRE_REGIONS = 'ca1ac0e0-0000-4000-8000-000000000001';
+export const MEMBER_CODE_AGENCE = 'ca1ac0e0-0000-4000-8000-000000000002';
+export const MEMBER_MATRICULE = 'ca1ac0e0-0000-4000-8000-000000000003';
+
 // Convention de distribution
 export const CONVENTION_REFERENCE = 'ca1ac001-0000-4000-8000-000000000001';
 export const CONVENTION_CABINET = 'ca1ac001-0000-4000-8000-000000000002';

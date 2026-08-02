@@ -57,7 +57,7 @@ npm install
 cp .env.example .env.local # renseigner TWENTY_API_URL et TWENTY_API_KEY
                            # (Paramètres -> MCP & APIs -> API -> Create API key)
 
-npm run deploy             # manifeste + francisation + cloisonnement
+npm run deploy             # manifeste + francisation + contrôle du cloisonnement
 npm run seed               # jeu de démonstration, jamais en production
 ```
 
@@ -65,17 +65,16 @@ npm run seed               # jeu de démonstration, jamais en production
 
 | Étape | Ce qu'elle pose |
 |---|---|
-| `twenty apply .` | Le manifeste: objets, champs, vues, rôles, mises en page, crons, agent |
+| `twenty apply .` | Le manifeste: objets, champs, index, vues, rôles et leurs prédicats de cloisonnement, mises en page, crons, agent |
 | `franciser` | Langue, vocabulaire métier, noms des vues standard, menu de commandes |
-| `configure-rls` | Prédicats de cloisonnement inspecteur et partenaire |
+| `verifier-cloisonnement` | Ne pose rien: vérifie que les prédicats sont réellement actifs |
 
-Les trois sont idempotentes: rejouer `npm run deploy` ne produit ni doublon ni changement.
-C'est aussi le test qui valide une montée de version.
+Les deux premières sont idempotentes: rejouer `npm run deploy` ne produit ni doublon ni
+changement. C'est aussi le test qui valide une montée de version.
 
 ```bash
 ENV_FILE=.env.prod npm run deploy   # cibler une autre instance
 npm run deploy -- --force           # autoriser les suppressions du plan
-npm run deploy -- --skip-rls        # instance sans licence Enterprise
 ```
 
 Sans `--force`, un plan comportant des suppressions attend une confirmation au clavier.
@@ -111,14 +110,12 @@ officielle, et en tout dernier recours un fork avec une branche rebasée sur cha
 ## Ce que le manifeste ne transporte pas
 
 Chacun de ces points est une régression silencieuse possible après une montée de version.
-Les trois premiers sont rejoués par `npm run deploy`, les autres sont à vérifier à la main.
+Les deux premiers sont rejoués par `npm run deploy`, les autres sont à vérifier à la main.
 
 - **Langue et vocabulaire métier** — la langue est un réglage *par utilisateur*: rejouer
   aussi après chaque ajout de membre au workspace, pas seulement après un upgrade
 - **Noms des vues standard** — le gabarit `All {objectLabelPlural}` n'a pas de traduction
   française côté serveur
-- **Prédicats de cloisonnement** — ne transitent pas par le manifeste, et exigent une
-  licence Enterprise (voir la section Cloisonnement)
 - **Ordre des blocs de l'onglet Distribution** — non exprimable dans le manifeste en
   SDK 2.25, réglé dans l'interface, non rejoué à la réinstallation
 - **Actions du menu de commandes** — mises en cache par le serveur: redémarrer le conteneur
@@ -244,14 +241,31 @@ plutôt qu'ignorés silencieusement.
 
 ## Cloisonnement
 
-**Limite connue.** Les prédicats ligne à ligne sont une fonction Twenty Enterprise:
-sans licence, le serveur répond `Row level permission predicate feature is disabled` et
-`npm run rls:configure` s'arrête. Les trois rôles et leurs permissions par objet
-fonctionnent, mais un utilisateur voit alors toutes les lignes des objets auxquels il a
-accès. Prévoir une licence Enterprise pour démontrer le portail partenaire.
+Les prédicats de cloisonnement voyagent dans le manifeste depuis le SDK 2.25: ils sont
+versionnés avec le code et reposés à chaque installation, sans script à ne pas oublier.
 
-Les prédicats ne transitent pas par le manifeste d'application: ils sont posés par
-`npm run rls:configure`, à relancer après chaque réinstallation.
+**Limite connue, et son piège.** Le cloisonnement ligne à ligne reste une fonction Twenty
+Enterprise. Sans licence, un utilisateur voit toutes les lignes des objets auxquels son
+rôle donne accès. Ce qui est trompeur, c'est la façon dont ça se manifeste: le chemin
+manifeste **accepte les prédicats sans la moindre erreur**. `twenty apply` annonce leur
+création, un second plan ne signale plus rien, et pourtant `getRoles` n'en retourne aucun.
+
+D'où le contrôle final de `npm run deploy`:
+
+```bash
+npm run cloisonnement:verifier
+```
+
+Il compare les prédicats déclarés par l'application à ceux réellement exposés par
+l'instance, et signale tout membre porteur d'un rôle cloisonné dont le code de périmètre
+est vide. Ce second cas est le même piège une strate plus bas: un prédicat dont la valeur
+côté membre est absente, vide, ou contient une option inconnue du champ ciblé n'est pas
+rejeté par le serveur, il est **retiré**. Le mode de défaillance du cloisonnement est
+ouvert, jamais fermé.
+
+`npm run rls:configure` reste utile comme diagnostic: c'est le seul appel qui échoue
+explicitement, avec `Row level permission predicate feature is disabled`, quand la licence
+manque.
 
 - **Direction commerciale** — vue consolidée, aucun cloisonnement
 - **Inspecteur régional** — ne voit que les cabinets dont il est l'inspecteur, et leurs

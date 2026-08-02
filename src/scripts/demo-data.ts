@@ -1533,3 +1533,345 @@ export const buildRemunerations = (
       };
     });
 };
+
+// ---------------------------------------------------------------------------
+// Self-service CGP: demandes, sollicitations, rétrocessions
+// ---------------------------------------------------------------------------
+
+export type DemandeSeed = {
+  key: string;
+  reference: string;
+  typeDemande:
+    | 'AGREMENT'
+    | 'CONVENTION'
+    | 'HABILITATION_PRODUIT'
+    | 'MODIFICATION_COORDONNEES'
+    | 'RESILIATION';
+  statut:
+    | 'RECUE'
+    | 'EN_INSTRUCTION'
+    | 'COMPLEMENT_REQUIS'
+    | 'VALIDEE'
+    | 'REFUSEE'
+    | 'ANNULEE'
+    | 'CLOTUREE';
+  sourceDemande: 'FORMULAIRE_PUBLIC' | 'ESPACE_CGP' | 'INSPECTEUR' | 'EMAIL';
+  cabinetKey: string | null;
+  raisonSociale: string;
+  numeroOrias: string;
+  region: RegionValue;
+  gammes: readonly string[];
+  emailContact: string;
+  telephoneContact: string;
+  messageAuCabinet: string;
+  noteInstruction: string;
+  motifRefus: string;
+  joursDepuisSoumission: number;
+  joursDepuisDecision: number | null;
+};
+
+const RAISONS_SOCIALES_PROSPECT = [
+  'Patrimoine & Horizon',
+  'Cabinet Vallée Conseil',
+  'Atlantique Gestion Privée',
+  'Sillon Patrimoine',
+  'Ophéa Conseil',
+  'Nord Épargne Associés',
+  'Rives du Rhône Patrimoine',
+  'Mistral Gestion',
+];
+
+const MESSAGES_CABINET: Record<DemandeSeed['statut'], string> = {
+  RECUE: 'Votre demande nous est bien parvenue, elle sera instruite sous 5 jours ouvrés.',
+  EN_INSTRUCTION: "Votre dossier est en cours d'instruction par votre inspecteur régional.",
+  COMPLEMENT_REQUIS:
+    "Merci de nous transmettre votre attestation RC professionnelle en cours de validité.",
+  VALIDEE: 'Votre demande est validée, votre convention vous parvient par voie électronique.',
+  REFUSEE: 'Votre demande ne peut aboutir en l’état.',
+  ANNULEE: 'Demande annulée à votre initiative.',
+  CLOTUREE: 'Dossier clos.',
+};
+
+const NOTES_INSTRUCTION: Record<DemandeSeed['statut'], string> = {
+  RECUE: '',
+  EN_INSTRUCTION: 'ORIAS vérifié, RC Pro à contrôler.',
+  COMPLEMENT_REQUIS: 'RC Pro expirée depuis 2 mois, relance envoyée.',
+  VALIDEE: 'Pièces complètes, taux de rétrocession aligné sur la grille standard.',
+  REFUSEE: 'Encours prévisionnel très inférieur au seuil de la convention.',
+  ANNULEE: 'Le cabinet a retiré sa demande.',
+  CLOTUREE: 'Dossier archivé.',
+};
+
+const MOTIFS_REFUS: Record<string, string> = {
+  REFUSEE: 'Volume prévisionnel insuffisant au regard de la grille de partenariat.',
+};
+
+// Quarante demandes réparties sur les sept statuts, dont une partie sans cabinet:
+// une demande d'agrément arrive d'un cabinet que l'assureur ne connaît pas encore, et
+// c'est précisément ce cas que la route publique doit savoir traiter sans créer de
+// `company` prématurément.
+export const buildDemandes = (cabinets: CabinetSeed[]): DemandeSeed[] => {
+  const random = createRandom(707071);
+  const statuts: DemandeSeed['statut'][] = [
+    'RECUE',
+    'EN_INSTRUCTION',
+    'COMPLEMENT_REQUIS',
+    'VALIDEE',
+    'REFUSEE',
+    'ANNULEE',
+    'CLOTUREE',
+  ];
+  const types: DemandeSeed['typeDemande'][] = [
+    'AGREMENT',
+    'CONVENTION',
+    'HABILITATION_PRODUIT',
+    'MODIFICATION_COORDONNEES',
+    'RESILIATION',
+  ];
+  const gammesPossibles = ['ASSURANCE_VIE', 'PER', 'CAPITALISATION', 'SCPI'] as const;
+
+  return Array.from({ length: 40 }, (_, index) => {
+    const statut = statuts[index % statuts.length];
+    const typeDemande = types[index % types.length];
+    const estProspect = typeDemande === 'AGREMENT';
+    const cabinet = cabinets[(index * 7) % cabinets.length];
+    const raisonSociale = estProspect
+      ? `${RAISONS_SOCIALES_PROSPECT[index % RAISONS_SOCIALES_PROSPECT.length]} ${index}`
+      : cabinet.nom;
+    const region = estProspect ? REGIONS[index % REGIONS.length].value : cabinet.region;
+    const joursDepuisSoumission = Math.round(between(random, 1, 240));
+    const decidee = ['VALIDEE', 'REFUSEE', 'ANNULEE', 'CLOTUREE'].includes(statut);
+
+    return {
+      key: `demande-${index}`,
+      reference: `DEM-${(2026).toString()}-${(index + 1).toString().padStart(4, '0')}`,
+      typeDemande,
+      statut,
+      sourceDemande: estProspect
+        ? 'FORMULAIRE_PUBLIC'
+        : index % 3 === 0
+          ? 'ESPACE_CGP'
+          : index % 3 === 1
+            ? 'INSPECTEUR'
+            : 'EMAIL',
+      cabinetKey: estProspect ? null : cabinet.key,
+      raisonSociale,
+      numeroOrias: estProspect
+        ? `${(19000000 + index * 211).toString().padStart(8, '0')}`
+        : cabinet.numeroOrias,
+      region,
+      gammes: gammesPossibles.slice(0, 1 + (index % gammesPossibles.length)),
+      emailContact: `contact${index}@${sansAccents(raisonSociale)
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')}.fr`,
+      telephoneContact: `6${(10 + (index % 80)).toString().padStart(2, '0')}${(20 + (index % 70)).toString().padStart(2, '0')}${(30 + (index % 60)).toString().padStart(2, '0')}${(40 + (index % 50)).toString().padStart(2, '0')}`,
+      messageAuCabinet: MESSAGES_CABINET[statut],
+      noteInstruction: NOTES_INSTRUCTION[statut],
+      motifRefus: MOTIFS_REFUS[statut] ?? '',
+      joursDepuisSoumission,
+      joursDepuisDecision: decidee
+        ? Math.max(0, joursDepuisSoumission - Math.round(between(random, 2, 20)))
+        : null,
+    };
+  });
+};
+
+export type SollicitationSeed = {
+  key: string;
+  reference: string;
+  typeSollicitation:
+    | 'INFORMATION'
+    | 'SUPPORT_TECHNIQUE'
+    | 'DOCUMENTATION'
+    | 'INSCRIPTION_EVENEMENT'
+    | 'RECLAMATION';
+  statut: 'OUVERTE' | 'EN_COURS' | 'EN_ATTENTE_CABINET' | 'RESOLUE' | 'CLOTUREE';
+  priorite: 'BASSE' | 'NORMALE' | 'HAUTE';
+  cabinetKey: string;
+  campagneKey: string | null;
+  region: RegionValue;
+  objet: string;
+  message: string;
+  reponse: string;
+  heuresDepuisOuverture: number;
+  heuresAvantEcheance: number;
+  horsSla: boolean;
+  heuresDepuisResolution: number | null;
+};
+
+const OBJETS_SOLLICITATION: Record<
+  SollicitationSeed['typeSollicitation'],
+  readonly string[]
+> = {
+  INFORMATION: [
+    'Grille de rétrocession sur la gamme Privilège',
+    'Conditions de la nouvelle offre PER',
+    'Modalités de versement programmé',
+  ],
+  SUPPORT_TECHNIQUE: [
+    'Accès extranet bloqué depuis ce matin',
+    'Erreur au téléchargement des relevés trimestriels',
+    'Signature électronique refusée sur un dossier',
+  ],
+  DOCUMENTATION: [
+    'Envoi des DIC actualisés',
+    'Kit commercial SCPI ISR',
+    'Attestation de rétrocession pour le commissaire aux comptes',
+  ],
+  INSCRIPTION_EVENEMENT: [
+    'Inscription au webinaire de fin d’année',
+    'Deux places au petit-déjeuner régional',
+    'Participation au roadshow patrimonial',
+  ],
+  RECLAMATION: [
+    'Retard de versement de la rétrocession du mois',
+    'Écart sur l’assiette de commissionnement',
+    'Dossier client en souffrance depuis trois semaines',
+  ],
+};
+
+// Cent vingt sollicitations, dont une quinzaine hors SLA: sans elles la vue
+// « Hors SLA » et le suivi de charge par inspecteur seraient vides.
+export const buildSollicitations = (
+  cabinets: CabinetSeed[],
+  campagnes: CampagneSeed[],
+  slaHeures = 48,
+): SollicitationSeed[] => {
+  const random = createRandom(313373);
+  const types: SollicitationSeed['typeSollicitation'][] = [
+    'INFORMATION',
+    'SUPPORT_TECHNIQUE',
+    'DOCUMENTATION',
+    'INSCRIPTION_EVENEMENT',
+    'RECLAMATION',
+  ];
+  const statuts: SollicitationSeed['statut'][] = [
+    'OUVERTE',
+    'EN_COURS',
+    'EN_ATTENTE_CABINET',
+    'RESOLUE',
+    'CLOTUREE',
+  ];
+  const actifs = cabinets.filter((cabinet) => cabinet.statutActivite !== 'EN_AGREMENT');
+
+  return Array.from({ length: 120 }, (_, index) => {
+    const cabinet = actifs[index % actifs.length];
+    const typeSollicitation = types[index % types.length];
+    const statut = statuts[Math.floor(index / 5) % statuts.length];
+    const resolue = statut === 'RESOLUE' || statut === 'CLOTUREE';
+    const heuresDepuisOuverture = Math.round(between(random, 2, 900));
+    const horsSla = !resolue && heuresDepuisOuverture > slaHeures;
+
+    return {
+      key: `sollicitation-${index}`,
+      reference: `SOL-2026-${(index + 1).toString().padStart(4, '0')}`,
+      typeSollicitation,
+      statut,
+      priorite:
+        typeSollicitation === 'RECLAMATION'
+          ? 'HAUTE'
+          : typeSollicitation === 'INFORMATION'
+            ? 'BASSE'
+            : 'NORMALE',
+      cabinetKey: cabinet.key,
+      campagneKey:
+        typeSollicitation === 'INSCRIPTION_EVENEMENT'
+          ? campagnes[index % campagnes.length].key
+          : null,
+      region: cabinet.region,
+      objet: pick(random, OBJETS_SOLLICITATION[typeSollicitation]),
+      message:
+        'Bonjour, pourriez-vous revenir vers nous sur ce point ? Merci par avance. Bien cordialement.',
+      reponse: resolue
+        ? 'Réponse apportée par le middle-office, dossier clos avec l’accord du cabinet.'
+        : '',
+      heuresDepuisOuverture,
+      heuresAvantEcheance: slaHeures - heuresDepuisOuverture,
+      horsSla,
+      heuresDepuisResolution: resolue
+        ? Math.max(0, heuresDepuisOuverture - Math.round(between(random, 1, 40)))
+        : null,
+    };
+  });
+};
+
+export type RetrocessionSeed = {
+  key: string;
+  libelle: string;
+  cabinetKey: string;
+  produitCode: string;
+  mois: MoisSeed;
+  assiette: number;
+  taux: number;
+  montantBrut: number;
+  montantNet: number;
+  statut: 'A_PAYER' | 'PAYEE' | 'SUSPENDUE';
+  joursDepuisPaiement: number | null;
+  referenceReglement: string;
+};
+
+// Dérivée de la table d'encours et non tirée au hasard: la rétrocession d'un mois doit
+// se retrouver dans l'encours de ce mois, sans quoi la démonstration ne tient pas devant
+// un directeur financier. Un cabinet en décollecte voit sa rétrocession suspendue.
+export const buildRetrocessions = (
+  encours: EncoursSeed[],
+  cabinets: CabinetSeed[],
+): RetrocessionSeed[] => {
+  const parCle = new Map(cabinets.map((cabinet) => [cabinet.key, cabinet]));
+  const tauxParProduit = new Map(PRODUITS.map((produit) => [produit.code, produit.taux]));
+  const dernierMois = encours.at(-1)?.mois.premierJour;
+
+  return encours.map((ligne, index) => {
+    const cabinet = parCle.get(ligne.cabinetKey);
+    const taux = tauxParProduit.get(ligne.produitCode) ?? 0.8;
+    const assiette = ligne.encoursFinMois;
+    const montantBrut = Math.round((assiette * taux) / 100 / 12);
+    // Les rachats du mois viennent en reprise: c'est ce qui fait diverger brut et net,
+    // et ce qui rend un mois de décollecte visible sur la ligne de rétrocession.
+    const reprise = Math.round((ligne.rachats * taux) / 100 / 12);
+    const enCours = ligne.mois.premierJour === dernierMois;
+
+    return {
+      key: `retrocession-${ligne.key}`,
+      libelle: `${cabinet?.nom ?? ligne.cabinetKey} - ${ligne.mois.annee}-${ligne.mois.mois
+        .toString()
+        .padStart(2, '0')} - ${ligne.produitCode}`,
+      cabinetKey: ligne.cabinetKey,
+      produitCode: ligne.produitCode,
+      mois: ligne.mois,
+      assiette,
+      taux,
+      montantBrut,
+      montantNet: Math.max(0, montantBrut - reprise),
+      statut:
+        cabinet?.statutActivite === 'DECOLLECTE' && enCours
+          ? 'SUSPENDUE'
+          : enCours
+            ? 'A_PAYER'
+            : 'PAYEE',
+      joursDepuisPaiement: enCours ? null : 15,
+      referenceReglement: enCours
+        ? ''
+        : `REG-${ligne.mois.annee}${ligne.mois.mois.toString().padStart(2, '0')}-${(index + 1)
+            .toString()
+            .padStart(5, '0')}`,
+    };
+  });
+};
+
+// Le dépôt de pièces par le cabinet. Toutes les habilitations ne sont pas concernées:
+// une formation DDA se déclare, une RC Pro et une immatriculation ORIAS se justifient.
+export const statutValidationPiece = (
+  type: HabilitationSeed['type'],
+  index: number,
+): 'NON_REQUISE' | 'A_VALIDER' | 'VALIDEE' | 'REJETEE' => {
+  if (type === 'DDA' || type === 'LCB_FT') {
+    return 'NON_REQUISE';
+  }
+
+  if (index % 7 === 0) {
+    return 'A_VALIDER';
+  }
+
+  return index % 13 === 0 ? 'REJETEE' : 'VALIDEE';
+};

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   NOMBRE_CABINETS,
+  buildCampagnes,
+  buildDemandes,
+  buildRetrocessions,
+  buildSollicitations,
   buildAgences,
   buildClientsFinaux,
   buildCollaborateurs,
@@ -176,5 +180,102 @@ describe('réseau salarié', () => {
     ];
 
     expect(new Set(cles).size).toBe(cles.length);
+  });
+});
+
+describe('self-service CGP', () => {
+  const cabinets = buildCabinets();
+  const mois = buildMois(REFERENCE);
+  const campagnes = buildCampagnes(REFERENCE);
+  const demandes = buildDemandes(cabinets);
+  const sollicitations = buildSollicitations(cabinets, campagnes);
+  const retrocessions = buildRetrocessions(buildEncours(cabinets, mois), cabinets);
+
+  // Le kanban d'instruction est la démonstration centrale de l'incrément: une colonne
+  // vide se voit immédiatement.
+  it('couvre les sept statuts de demande', () => {
+    expect(new Set(demandes.map((demande) => demande.statut)).size).toBe(7);
+  });
+
+  it("laisse sans cabinet les demandes d'agrément, qui viennent d'inconnus", () => {
+    const agrements = demandes.filter((demande) => demande.typeDemande === 'AGREMENT');
+
+    expect(agrements.length).toBeGreaterThan(0);
+    expect(agrements.every((demande) => demande.cabinetKey === null)).toBe(true);
+    expect(
+      agrements.every((demande) => demande.sourceDemande === 'FORMULAIRE_PUBLIC'),
+    ).toBe(true);
+  });
+
+  it('ne date une décision que sur une demande décidée, et jamais avant sa soumission', () => {
+    demandes.forEach((demande) => {
+      const decidee = ['VALIDEE', 'REFUSEE', 'ANNULEE', 'CLOTUREE'].includes(
+        demande.statut,
+      );
+
+      expect(demande.joursDepuisDecision === null).toBe(!decidee);
+
+      if (demande.joursDepuisDecision !== null) {
+        expect(demande.joursDepuisDecision).toBeLessThanOrEqual(
+          demande.joursDepuisSoumission,
+        );
+      }
+    });
+  });
+
+  it('alimente la vue hors SLA sans y verser les sollicitations résolues', () => {
+    const horsSla = sollicitations.filter((sollicitation) => sollicitation.horsSla);
+
+    expect(horsSla.length).toBeGreaterThanOrEqual(10);
+    expect(
+      horsSla.every(
+        (sollicitation) =>
+          sollicitation.statut !== 'RESOLUE' && sollicitation.statut !== 'CLOTUREE',
+      ),
+    ).toBe(true);
+  });
+
+  it("ne rattache une campagne qu'à une inscription à un événement", () => {
+    sollicitations.forEach((sollicitation) => {
+      expect(sollicitation.campagneKey !== null).toBe(
+        sollicitation.typeSollicitation === 'INSCRIPTION_EVENEMENT',
+      );
+    });
+  });
+
+  // La rétrocession est dérivée de l'encours du mois: si les deux divergeaient, la
+  // démonstration ne tiendrait pas face à quelqu'un qui recalcule.
+  it("assoit chaque rétrocession sur l'encours de fin de mois du même cabinet", () => {
+    const encours = buildEncours(cabinets, mois);
+
+    expect(retrocessions.length).toBe(encours.length);
+    retrocessions.forEach((retrocession, index) => {
+      expect(retrocession.assiette).toBe(encours[index].encoursFinMois);
+      expect(retrocession.montantNet).toBeLessThanOrEqual(retrocession.montantBrut);
+      expect(retrocession.montantNet).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it('laisse un mois à payer et suspend les cabinets en décollecte', () => {
+    const statuts = new Set(retrocessions.map((retrocession) => retrocession.statut));
+
+    expect(statuts.has('A_PAYER')).toBe(true);
+    expect(statuts.has('PAYEE')).toBe(true);
+    expect(statuts.has('SUSPENDUE')).toBe(true);
+  });
+
+  it("n'attribue jamais deux fois la même clé ni la même référence", () => {
+    const cles = [
+      ...demandes.map((e) => e.key),
+      ...sollicitations.map((e) => e.key),
+      ...retrocessions.map((e) => e.key),
+    ];
+    const references = [
+      ...demandes.map((e) => e.reference),
+      ...sollicitations.map((e) => e.reference),
+    ];
+
+    expect(new Set(cles).size).toBe(cles.length);
+    expect(new Set(references).size).toBe(references.length);
   });
 });

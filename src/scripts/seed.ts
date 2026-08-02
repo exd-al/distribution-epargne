@@ -36,13 +36,19 @@ import {
   buildParticipations,
   buildVisites,
   buildConseillers,
+  buildDemandes,
+  buildRetrocessions,
+  buildSollicitations,
+  statutValidationPiece,
   euros,
   stableId,
 } from './demo-data';
 import {
   PAGE_LAYOUT_PERFORMANCE,
   PAGE_LAYOUT_PILOTAGE,
+  PAGE_LAYOUT_PILOTAGE_CGP,
 } from 'src/constants/view-ids';
+import { REGIONS } from 'src/constants/universal-identifiers';
 
 import { coreFetch, createRecords } from './twenty-core-client';
 import { metadataFetch, requireEnv } from './twenty-metadata-client';
@@ -60,6 +66,13 @@ const decalerJours = (jours: number): string => {
   date.setUTCDate(date.getUTCDate() - jours);
 
   return date.toISOString().slice(0, 10);
+};
+
+const decalerHeures = (heures: number): string => {
+  const date = new Date(REFERENCE);
+  date.setUTCHours(date.getUTCHours() - heures);
+
+  return date.toISOString();
 };
 
 const main = async () => {
@@ -131,6 +144,10 @@ const main = async () => {
   );
   const remunerations = buildRemunerations(objectifs, collaborateurs);
 
+  const demandes = buildDemandes(cabinets);
+  const sollicitations = buildSollicitations(cabinets, campagnes);
+  const retrocessions = buildRetrocessions(encours, cabinets);
+
   const inspecteurPourCabinet = (index: number) =>
     inspecteurs[index % inspecteurs.length].id;
 
@@ -142,6 +159,15 @@ const main = async () => {
     cabinetIndexParKey.get(cabinetKey) === cabinetPartenaireIndex
       ? membrePartenaire.id
       : null;
+
+  const regionParCabinetKey = new Map(
+    cabinets.map((cabinet) => [cabinet.key, cabinet.region]),
+  );
+
+  const inspecteurPourRegion = (region: string) =>
+    inspecteurs[
+      REGIONS.findIndex((entree) => entree.value === region) % inspecteurs.length
+    ].id;
 
   await createRecords(
     coreUrl,
@@ -221,18 +247,34 @@ const main = async () => {
     apiKey,
     'Habilitations',
     'HabilitationCreateInput',
-    habilitations.map((habilitation) => ({
-      id: stableId(habilitation.key),
-      libelle: habilitation.libelle,
-      typeHabilitation: habilitation.type,
-      cabinetId: stableId(habilitation.cabinetKey),
-      conseillerId: habilitation.conseillerKey
-        ? stableId(habilitation.conseillerKey)
-        : null,
-      dateObtention: habilitation.dateObtention,
-      dateExpiration: habilitation.dateExpiration,
-      statut: habilitation.statut,
-    })),
+    habilitations.map((habilitation, index) => {
+      const validation = statutValidationPiece(habilitation.type, index);
+
+      return {
+        id: stableId(habilitation.key),
+        libelle: habilitation.libelle,
+        typeHabilitation: habilitation.type,
+        cabinetId: stableId(habilitation.cabinetKey),
+        conseillerId: habilitation.conseillerKey
+          ? stableId(habilitation.conseillerKey)
+          : null,
+        dateObtention: habilitation.dateObtention,
+        dateExpiration: habilitation.dateExpiration,
+        statut: habilitation.statut,
+        statutValidation: validation,
+        dateDepot:
+          validation === 'NON_REQUISE'
+            ? null
+            : decalerHeures(24 * (10 + (index % 40))),
+        commentaireValidation:
+          validation === 'REJETEE'
+            ? 'Attestation illisible, merci de redéposer le document original.'
+            : '',
+        regionCommerciale: regionParCabinetKey.get(habilitation.cabinetKey) ?? null,
+        partenaireUserId: partenaireUserPourCabinet(habilitation.cabinetKey),
+        deposeParId: partenaireUserPourCabinet(habilitation.cabinetKey),
+      };
+    }),
   );
 
   await createRecords(
@@ -261,9 +303,6 @@ const main = async () => {
 
   const familleParCode = new Map<string, string>(
     PRODUITS.map((produit) => [produit.code, produit.famille]),
-  );
-  const regionParCabinetKey = new Map(
-    cabinets.map((cabinet) => [cabinet.key, cabinet.region]),
   );
 
   await createRecords(
@@ -601,6 +640,113 @@ const main = async () => {
     })),
   );
 
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Demandes',
+    'DemandeCreateInput',
+    demandes.map((demande) => ({
+      id: stableId(demande.key),
+      reference: demande.reference,
+      typeDemande: demande.typeDemande,
+      statut: demande.statut,
+      sourceDemande: demande.sourceDemande,
+      dateSoumission: decalerHeures(demande.joursDepuisSoumission * 24),
+      dateDecision:
+        demande.joursDepuisDecision === null
+          ? null
+          : decalerHeures(demande.joursDepuisDecision * 24),
+      raisonSociale: demande.raisonSociale,
+      numeroOrias: demande.numeroOrias,
+      emailContact: { primaryEmail: demande.emailContact },
+      telephoneContact: {
+        primaryPhoneNumber: demande.telephoneContact,
+        primaryPhoneCallingCode: '+33',
+        primaryPhoneCountryCode: 'FR',
+      },
+      regionCommerciale: demande.region,
+      gammesDemandees: demande.gammes,
+      messageAuCabinet: demande.messageAuCabinet,
+      noteInstruction: demande.noteInstruction,
+      motifRefus: demande.motifRefus,
+      donneesBrutes: {
+        raisonSociale: demande.raisonSociale,
+        numeroOrias: demande.numeroOrias,
+        gammes: demande.gammes,
+        source: demande.sourceDemande,
+      },
+      cabinetId: demande.cabinetKey ? stableId(demande.cabinetKey) : null,
+      partenaireUserId: demande.cabinetKey
+        ? partenaireUserPourCabinet(demande.cabinetKey)
+        : null,
+      // Une demande reçue n'est pas encore affectée: c'est ce cas qui rend visible le
+      // groupe OR du rôle Inspecteur, qui doit voir les demandes de sa région en plus
+      // des siennes.
+      inspecteurId:
+        demande.statut === 'RECUE' ? null : inspecteurPourRegion(demande.region),
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Sollicitations',
+    'SollicitationCreateInput',
+    sollicitations.map((sollicitation) => ({
+      id: stableId(sollicitation.key),
+      reference: sollicitation.reference,
+      typeSollicitation: sollicitation.typeSollicitation,
+      objet: sollicitation.objet,
+      message: sollicitation.message,
+      statut: sollicitation.statut,
+      priorite: sollicitation.priorite,
+      dateOuverture: decalerHeures(sollicitation.heuresDepuisOuverture),
+      dateEcheance: decalerHeures(sollicitation.heuresAvantEcheance),
+      dateResolution:
+        sollicitation.heuresDepuisResolution === null
+          ? null
+          : decalerHeures(sollicitation.heuresDepuisResolution),
+      horsSla: sollicitation.horsSla,
+      reponse: sollicitation.reponse,
+      regionCommerciale: sollicitation.region,
+      cabinetId: stableId(sollicitation.cabinetKey),
+      partenaireUserId: partenaireUserPourCabinet(sollicitation.cabinetKey),
+      inspecteurId: inspecteurPourRegion(sollicitation.region),
+      campagneId: sollicitation.campagneKey
+        ? stableId(sollicitation.campagneKey)
+        : null,
+    })),
+  );
+
+  await createRecords(
+    coreUrl,
+    apiKey,
+    'Retrocessions',
+    'RetrocessionCreateInput',
+    retrocessions.map((retrocession) => ({
+      id: stableId(retrocession.key),
+      libelle: retrocession.libelle,
+      mois: retrocession.mois.premierJour,
+      assiette: euros(retrocession.assiette),
+      tauxApplique: retrocession.taux,
+      montantBrut: euros(retrocession.montantBrut),
+      montantNet: euros(retrocession.montantNet),
+      statutPaiement: retrocession.statut,
+      datePaiement:
+        retrocession.joursDepuisPaiement === null
+          ? null
+          : decalerJours(retrocession.joursDepuisPaiement),
+      referenceReglement: retrocession.referenceReglement,
+      regionCommerciale: regionParCabinetKey.get(retrocession.cabinetKey) ?? null,
+      cabinetId: stableId(retrocession.cabinetKey),
+      produitId: stableId(`produit-${retrocession.produitCode}`),
+      partenaireUserId: partenaireUserPourCabinet(retrocession.cabinetKey),
+      inspecteurId: inspecteurPourCabinet(
+        cabinetIndexParKey.get(retrocession.cabinetKey) ?? 0,
+      ),
+    })),
+  );
+
   // Les trois personas du réseau salarié. Sans leurs codes de périmètre, le serveur
   // retire les prédicats correspondants et chacun voit tout le workspace: la
   // démonstration du cloisonnement tombe sans que rien ne le signale.
@@ -710,6 +856,11 @@ const main = async () => {
       cle: 'dashboard-performance',
       titre: 'Performance du réseau salarié',
       pageLayout: PAGE_LAYOUT_PERFORMANCE,
+    },
+    {
+      cle: 'dashboard-cgp',
+      titre: 'Pilotage du self-service CGP',
+      pageLayout: PAGE_LAYOUT_PILOTAGE_CGP,
     },
   ];
 

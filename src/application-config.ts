@@ -27,5 +27,37 @@ export default defineApplication({
       value: 60,
       isSecret: false,
     },
+    SEUIL_DECLENCHEMENT_VARIABLE: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000012',
+      description:
+        "Taux d'atteinte pondéré en dessous duquel aucune part variable n'est due, en pourcentage.",
+      type: FieldType.NUMBER,
+      value: 80,
+      isSecret: false,
+    },
+    PLAFOND_ATTEINTE_VARIABLE: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000013',
+      description:
+        "Taux d'atteinte au-delà duquel la part variable cesse de progresser, en pourcentage.",
+      type: FieldType.NUMBER,
+      value: 150,
+      isSecret: false,
+    },
+    SECRET_FORMULAIRE_PUBLIC: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000014',
+      description:
+        "Secret partagé exigé en en-tête des routes publiques de dépôt. Une route non authentifiée n'accepte pas de clé d'API: c'est le seul contrôle disponible.",
+      type: FieldType.TEXT,
+      value: 'a-remplacer-en-production',
+      isSecret: true,
+    },
+    SLA_SOLLICITATION_HEURES: {
+      universalIdentifier: 'ca1ac000-0000-4000-8000-000000000015',
+      description:
+        "Délai de traitement d'une sollicitation, en heures, au-delà duquel elle est marquée hors SLA.",
+      type: FieldType.NUMBER,
+      value: 48,
+      isSecret: false,
+    },
   },
 });

@@ -15,6 +15,8 @@ import {
   PARTICIPATION_COLLECTE_90J,
   PARTICIPATION_LIBELLE,
   PARTICIPATION_STATUT,
+  PARTICIPATION_PARTENAIRE_USER,
+  MEMBER_PARTICIPATIONS_PARTENAIRE,
 } from 'src/constants/field-ids';
 import {
   CAMPAGNE_OBJECT_ID,
@@ -93,6 +95,22 @@ export default defineObject({
       label: 'Collecte à 90 jours',
       icon: 'IconTrendingUp',
       isNullable: true,
+    },
+    {
+      universalIdentifier: PARTICIPATION_PARTENAIRE_USER,
+      type: FieldType.RELATION,
+      name: 'partenaireUser',
+      label: 'Utilisateur partenaire',
+      icon: 'IconUserShield',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier:
+        STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.workspaceMember.universalIdentifier,
+      relationTargetFieldMetadataUniversalIdentifier: MEMBER_PARTICIPATIONS_PARTENAIRE,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'partenaireUserId',
+      },
     },
   ],
 });

@@ -8,16 +8,26 @@ import {
 
 import { buildOptions } from 'src/constants/build-options';
 import {
+  AGENCE_CONTRATS,
+  CLIENT_CONTRATS,
+  COLLABORATEUR_CONTRATS,
   COMPANY_CONTRATS,
+  CONTRAT_AGENCE,
   CONTRAT_CABINET,
+  CONTRAT_CANAL,
+  CONTRAT_CLIENT,
+  CONTRAT_CODE_AGENCE,
   CONTRAT_CONSEILLER,
+  CONTRAT_CONSEILLER_SALARIE,
   CONTRAT_DATE_EFFET,
   CONTRAT_ENCOURS,
+  CONTRAT_MATRICULE_CONSEILLER,
   CONTRAT_MODE_GESTION,
   CONTRAT_NUMERO,
   CONTRAT_PART_UC,
   CONTRAT_PRIME_INITIALE,
   CONTRAT_PRODUIT,
+  CONTRAT_REGION,
   CONTRAT_INSPECTEUR,
   CONTRAT_PARTENAIRE_USER,
   CONTRAT_STATUT,
@@ -27,8 +37,12 @@ import {
   PRODUIT_CONTRATS,
 } from 'src/constants/field-ids';
 import {
+  AGENCE_OBJECT_ID,
+  CLIENT_FINAL_OBJECT_ID,
+  COLLABORATEUR_OBJECT_ID,
   CONTRAT_OBJECT_ID,
   PRODUIT_OBJECT_ID,
+  REGIONS,
 } from 'src/constants/universal-identifiers';
 
 export default defineObject({
@@ -191,6 +205,91 @@ export default defineObject({
         onDelete: OnDeleteAction.SET_NULL,
         joinColumnName: 'partenaireUserId',
       },
+    },
+    {
+      // Le même objet porte la production des deux réseaux. Les relations vers le
+      // cabinet et vers le client restent donc nullables: un contrat CGP n'a pas de
+      // client final, un contrat salarié n'a pas de cabinet.
+      universalIdentifier: CONTRAT_CANAL,
+      type: FieldType.SELECT,
+      name: 'canalDistribution',
+      label: 'Canal de distribution',
+      icon: 'IconRoute',
+      defaultValue: "'CGP'",
+      options: buildOptions(CONTRAT_CANAL, [
+        { value: 'CGP', label: 'Réseau CGP', color: 'blue' },
+        { value: 'SALARIE', label: 'Réseau salarié', color: 'green' },
+      ]),
+    },
+    {
+      universalIdentifier: CONTRAT_CLIENT,
+      type: FieldType.RELATION,
+      name: 'clientFinal',
+      label: 'Client',
+      icon: 'IconUserHeart',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier: CLIENT_FINAL_OBJECT_ID,
+      relationTargetFieldMetadataUniversalIdentifier: CLIENT_CONTRATS,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'clientFinalId',
+      },
+    },
+    {
+      universalIdentifier: CONTRAT_CONSEILLER_SALARIE,
+      type: FieldType.RELATION,
+      name: 'conseillerSalarie',
+      label: 'Conseiller salarié',
+      icon: 'IconUserCog',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier: COLLABORATEUR_OBJECT_ID,
+      relationTargetFieldMetadataUniversalIdentifier: COLLABORATEUR_CONTRATS,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'conseillerSalarieId',
+      },
+    },
+    {
+      universalIdentifier: CONTRAT_AGENCE,
+      type: FieldType.RELATION,
+      name: 'agence',
+      label: 'Agence',
+      icon: 'IconBuildingStore',
+      isNullable: true,
+      relationTargetObjectMetadataUniversalIdentifier: AGENCE_OBJECT_ID,
+      relationTargetFieldMetadataUniversalIdentifier: AGENCE_CONTRATS,
+      universalSettings: {
+        relationType: RelationType.MANY_TO_ONE,
+        onDelete: OnDeleteAction.SET_NULL,
+        joinColumnName: 'agenceId',
+      },
+    },
+    {
+      universalIdentifier: CONTRAT_CODE_AGENCE,
+      type: FieldType.TEXT,
+      name: 'codeAgence',
+      label: 'Code agence',
+      icon: 'IconHash',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: CONTRAT_MATRICULE_CONSEILLER,
+      type: FieldType.TEXT,
+      name: 'matriculeConseiller',
+      label: 'Matricule du conseiller',
+      icon: 'IconId',
+      isNullable: true,
+    },
+    {
+      universalIdentifier: CONTRAT_REGION,
+      type: FieldType.SELECT,
+      name: 'regionCommerciale',
+      label: 'Région commerciale',
+      icon: 'IconMap',
+      isNullable: true,
+      options: buildOptions(CONTRAT_REGION, [...REGIONS]),
     },
   ],
 });

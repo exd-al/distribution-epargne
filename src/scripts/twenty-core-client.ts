@@ -7,11 +7,20 @@ type CoreResponse<T> = {
   errors?: { message: string }[];
 };
 
+const attendre = (millisecondes: number) =>
+  new Promise((resoudre) => setTimeout(resoudre, millisecondes));
+
+// Une clé d'API est plafonnée à 100 requêtes par minute. Le jeu de démonstration dépasse
+// ce seuil depuis qu'il couvre les deux réseaux: sans reprise, le seed s'arrête au milieu
+// et laisse le workspace à moitié rempli, ce qui est pire qu'un seed lent.
+const EST_LIMITE_DE_DEBIT = (message: string) => message.includes('Limit reached');
+
 export const coreFetch = async <T>(
   coreUrl: string,
   apiKey: string,
   query: string,
   variables?: Record<string, unknown>,
+  tentativesRestantes = 5,
 ): Promise<T> => {
   const response = await fetch(coreUrl, {
     method: 'POST',
@@ -25,9 +34,23 @@ export const coreFetch = async <T>(
   const json = (await response.json()) as CoreResponse<T>;
 
   if (json.errors && json.errors.length > 0) {
-    throw new Error(
-      `Erreurs GraphQL: ${json.errors.map((error) => error.message).join('; ')}`,
-    );
+    const message = json.errors.map((error) => error.message).join('; ');
+
+    if (EST_LIMITE_DE_DEBIT(message) && tentativesRestantes > 0) {
+      // La fenêtre est glissante sur une minute: attendre moins ne sert à rien.
+      process.stdout.write(' (limite de débit atteinte, reprise dans 60 s)');
+      await attendre(60_000);
+
+      return coreFetch<T>(
+        coreUrl,
+        apiKey,
+        query,
+        variables,
+        tentativesRestantes - 1,
+      );
+    }
+
+    throw new Error(`Erreurs GraphQL: ${message}`);
   }
 
   return json.data;

@@ -1,8 +1,12 @@
-// Pose les prédicats de cloisonnement ligne à ligne sur les rôles Inspecteur régional
-// et Partenaire CGP. Idempotent, à relancer après chaque (ré)installation: le manifeste
-// d'application ne transporte pas les prédicats, seul l'API metadata les accepte.
+// Outil de réparation et de diagnostic du cloisonnement, plus le chemin nominal: depuis
+// le SDK 2.25, les prédicats voyagent dans le manifeste et sont posés par `npm run deploy`.
 //
-//   yarn rls:configure
+//   npm run rls:configure
+//
+// Deux usages restent. Reposer les prédicats sur une instance dont on soupçonne que la
+// métadonnée a divergé du manifeste. Et surtout savoir si la fonction est activée: c'est
+// le seul appel qui échoue explicitement quand la licence Enterprise manque, là où le
+// chemin manifeste, lui, accepte les prédicats sans rien dire.
 //
 // Le prédicat est toujours de la forme "le champ relation X vaut le membre courant":
 // operand IS, value nulle, et workspaceMemberFieldMetadataId qui injecte l'utilisateur

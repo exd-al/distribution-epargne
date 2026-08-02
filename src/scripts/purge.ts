@@ -1,8 +1,8 @@
 // Vide le workspace de tous ses enregistrements, ceux du seed de développement de Twenty
 // comme ceux de la verticale, pour repartir d'une base propre avant une démonstration.
 //
-//   yarn purge -- --dry-run   # compte sans rien supprimer
-//   yarn purge -- --yes       # exécute
+//   npm run purge -- --dry-run   # compte sans rien supprimer
+//   npm run purge -- --yes       # exécute
 //
 // Le workspace n'est jamais supprimé: l'entrypoint de l'image twenty-app-dev rejoue
 // `workspace:seed:dev` au démarrage si le workspace 20202020-1c25-... a disparu. On le
@@ -36,9 +36,17 @@ const MEMBRES_CONSERVES = [
   { firstName: 'Kevin', lastName: 'Vasseur' },
 ] as const;
 
-// Le tableau de bord de l'application est conservé: sa destruction emporterait aussi
-// la mise en page portée par le manifeste, qu'il faudrait resynchroniser.
-const DASHBOARD_APPLICATION = stableId('dashboard-pilotage');
+// Les tableaux de bord de l'application sont conservés: détruire un Dashboard emporte
+// aussi la mise en page portée par le manifeste, qu'il faudrait resynchroniser.
+const DASHBOARDS_APPLICATION = [
+  'dashboard-pilotage',
+  'dashboard-performance',
+  'dashboard-cgp',
+].map(stableId);
+
+const FILTRE_DASHBOARDS_CONSERVES = `{ and: [${DASHBOARDS_APPLICATION.map(
+  (id) => `{ id: { neq: "${id}" } }`,
+).join(', ')}] }`;
 
 // Les workflows d'abord: le seed de développement en laisse un actif sur la création
 // de personne, qui créerait une entreprise fantôme pour chacun des 85 conseillers du
@@ -70,12 +78,21 @@ const OBJETS_A_VIDER = [
   'participationCampagne',
   'campagneAnimation',
   'visite',
+  'retrocession',
+  'sollicitation',
+  'demande',
   'habilitation',
   'conventionDistribution',
+  'remunerationVariable',
+  'objectif',
+  'entretien',
   'contrat',
   'encoursMensuel',
   'produit',
   'opportunity',
+  'clientFinal',
+  'collaborateur',
+  'agence',
   'person',
   'company',
   'dashboard',
@@ -126,7 +143,7 @@ const compter = async (
   const data = await coreFetch<Record<string, { totalCount: number }>>(
     coreUrl,
     apiKey,
-    `{ ${objet.namePlural}(filter: { id: { neq: "${DASHBOARD_APPLICATION}" } }) { totalCount } }`,
+    `{ ${objet.namePlural}(filter: ${FILTRE_DASHBOARDS_CONSERVES}) { totalCount } }`,
   );
 
   return data[objet.namePlural].totalCount;
@@ -152,7 +169,7 @@ const viderObjet = async (
 
     const ids = page[objet.namePlural].edges
       .map((edge) => edge.node.id)
-      .filter((id) => id !== DASHBOARD_APPLICATION);
+      .filter((id) => !DASHBOARDS_APPLICATION.includes(id));
 
     if (ids.length === 0) {
       break;

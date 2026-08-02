@@ -1,7 +1,12 @@
 # Scénario de démonstration
 
-Durée cible 20 minutes, 8 temps. Les URLs sont celles de l'instance locale
-(`http://localhost:2020`); sur un autre serveur, seuls les identifiants changent.
+Durée cible 20 minutes pour les huit premiers temps (réseau CGP), 35 minutes avec les
+quatre temps de la phase 2 (réseau salarié et self-service CGP).
+
+Les URLs des huit premiers temps sont celles de l'instance de démonstration
+(`http://localhost:2020`). Les temps 9 à 12 se naviguent par la barre latérale plutôt que
+par URL: les identifiants de vues sont propres à chaque instance, et un lien mort en
+réunion coûte plus cher que deux clics.
 
 ## Avant la réunion
 
@@ -12,7 +17,10 @@ Durée cible 20 minutes, 8 temps. Les URLs sont celles de l'instance locale
 - **Se connecter avant** et laisser les onglets ouverts: le premier chargement est lent.
 - Deux prérequis à trancher, voir la fin de ce document: licence Enterprise pour le
   cloisonnement, clé de modèle IA pour l'agent.
-- Ouvrir un terminal sur le dossier de l'application pour le temps 8.
+- Ouvrir un terminal sur le dossier de l'application pour les temps 8 et 11.
+- Pour le temps 11, poser le secret du formulaire public une fois pour toutes:
+  `npm run secret -- SECRET_FORMULAIRE_PUBLIC 'valeur-de-demo'`. Sans lui la route refuse
+  tout le monde, c'est le comportement voulu mais il ruine la démonstration.
 
 ## 1. Le tableau de bord (3 min)
 
@@ -127,13 +135,105 @@ Le message de conclusion: le CRM ne remplace pas le SI de gestion, il en consomm
 extraction mensuelle rapprochée sur le numéro ORIAS. Le raccordement est un fichier,
 pas un projet d'urbanisation.
 
-## Les deux prérequis à trancher
+## 9. La revue régionale (4 min)
 
-**Licence Enterprise.** Le cloisonnement ligne à ligne (temps 7) est une fonction
-Twenty Enterprise. Sans licence, les rôles et les permissions par objet fonctionnent,
-mais un utilisateur voit toutes les lignes des objets auxquels il a accès. Soit on
-obtient une licence d'évaluation avant la réunion, soit on retire le temps 7 et on
-l'annonce comme une capacité de la version Enterprise.
+Dashboards → **Performance du réseau salarié**.
+
+Le taux d'atteinte moyen par niveau, la production suivie, la répartition des objectifs par
+statut. 432 objectifs sur quatre niveaux, du conseiller au réseau.
+
+Le point à faire passer: Twenty n'a **ni champ formule ni rollup**. Un taux d'atteinte
+calculé à l'affichage ne remonterait dans aucun agrégat, aucun tri, aucun kanban et aucune
+alerte. Il est donc matérialisé chaque nuit par un traitement, et c'est ce qui permet de
+trier, filtrer et alerter dessus.
+
+Deuxième point, si la question vient: chaque widget est groupé par niveau et n'agrège
+jamais au-dessus. Un objectif de conseiller, celui de son agence et celui de sa région
+portent la même production; une somme tous niveaux confondus la compterait trois fois.
+
+Puis Réseau salarié → **Objectifs des conseillers**, trié par taux d'atteinte: le classement
+va de 0 à 223 %, avec les quatre statuts représentés. Et **Rémunérations variables**: le
+trimestre en cours est simulé, les précédents sont payés.
+
+## 10. La journée d'un conseiller (4 min)
+
+Réseau salarié → **Clients**, **Entretiens à suivre**, **Pipeline de souscription**.
+
+900 clients répartis sur 114 collaborateurs et 18 agences, 2 127 entretiens avec comptes
+rendus rédigés, un pipeline kanban par étape de souscription.
+
+Le mur entre les deux réseaux est ici: un conseiller salarié n'a **aucun** accès aux
+cabinets CGP, aux visites d'animation ni aux conventions. Ce mur est une permission
+d'objet, pas un cloisonnement ligne à ligne: il tient sans licence Enterprise. C'est
+délibéré, et c'est pour cela que le client final est un objet dédié plutôt qu'un `person`.
+
+## 11. L'entrée en relation d'un CGP (4 min)
+
+Dans le terminal, jouer le formulaire public du site de l'assureur:
+
+```bash
+curl -X POST http://localhost:2020/s/demandes-publiques \
+  -H 'Content-Type: application/json' \
+  -H 'x-secret-formulaire: valeur-de-demo' \
+  -d '{"raisonSociale":"Cabinet Vallée Conseil","numeroOrias":"87654321",
+       "emailContact":"contact@vallee-conseil.fr","regionCommerciale":"AURA",
+       "typeDemande":"AGREMENT","gammesDemandees":["PER"]}'
+```
+
+La réponse tient en une référence. Puis Réseau → **Demandes à instruire**: la demande est
+déjà là, affectée à l'inspecteur de la région et passée en instruction, sans intervention.
+
+Rejouer la même commande: **même référence, aucun doublon**. L'idempotence est portée par
+un index unique sur une référence dérivée de la charge utile.
+
+Faire glisser la demande jusqu'à **Validée** dans le kanban. Rafraîchir: le cabinet a été
+créé et la convention de distribution aussi, en signature.
+
+Trois choses à dire, dans cet ordre:
+
+- la demande **n'a pas créé de cabinet** à la réception. Un formulaire public ouvert
+  créerait sinon autant de fiches entreprise que de curieux. Le rapprochement se fait sur
+  le numéro ORIAS, la fiche n'existe qu'à la validation;
+- une route publique **ne peut pas** être authentifiée dans Twenty: elle n'accepte qu'un
+  JWT de session, jamais une clé d'API. Le contrôle est un secret partagé en en-tête. C'est
+  suffisant derrière un site maîtrisé, ce n'est pas une API ouverte;
+- **il n'existe aucun chemin d'upload de fichier non authentifié.** Le formulaire public
+  collecte des métadonnées et au mieux un lien. Les pièces arrivent au temps suivant.
+
+## 12. L'espace CGP (4 min)
+
+Se reconnecter avec le compte partenaire (Kevin Vasseur), puis Espace CGP → **Mon espace**.
+
+La synthèse du cabinet: statut de conformité, prochaine échéance, dernière rétrocession,
+demandes en cours. Puis **Mes rétrocessions**: 18 mois de commissions, assises sur l'encours
+de fin de mois, avec les mois payés, le mois à payer et sa référence de règlement.
+
+Déposer une pièce: menu de commandes → **Déposer une pièce de conformité**. Côté siège, elle
+apparaît dans Réseau → **Pièces à valider**.
+
+Le cadrage à donner, sans le noyer: **ce n'est pas un portail**. La navigation de Twenty
+n'est pas cadrée par rôle, un partenaire voit la même barre latérale que le siège avec des
+vues vides sur ce qu'il ne peut pas lire. « Mon espace » est le meilleur substitut
+atteignable dans le produit. Un vrai portail est un chantier front séparé qui consomme la
+même API, et le modèle est prêt pour ça.
+
+## Les prérequis à trancher
+
+**Licence Enterprise.** La cible est une licence Enterprise, la négociation tarifaire est
+en cours. Tant qu'elle n'est pas posée, le cloisonnement ligne à ligne (temps 7) est
+inactif: les rôles et les permissions par objet fonctionnent, mais un utilisateur voit
+toutes les lignes des objets auxquels il a accès. `npm run cloisonnement:verifier` le dit
+explicitement, et c'est le seul signal: le serveur accepte les prédicats sans erreur.
+
+Deux conséquences pour la réunion. Le temps 7 se fait avec une licence d'évaluation, ou
+s'annonce comme une capacité de la version Enterprise. Et le temps 12 se présente avec sa
+réserve: les sièges partenaires ne s'ouvriront qu'avec la licence, faute de quoi un cabinet
+verrait ses concurrents. Le manifeste embarque déjà tous les prédicats, donc l'activation
+ne demandera qu'une clé, aucune migration de données.
+
+**Secret du formulaire public.** La valeur d'une variable d'application `isSecret` n'est
+jamais injectée depuis le manifeste: elle se pose par instance avec `npm run secret`. Sans
+elle, le temps 11 échoue en `non_autorise`. Le défaut est fermé, c'est voulu.
 
 **Clé de modèle IA.** L'agent (temps 5) exige un modèle configuré sur le serveur.
 À prévoir dans les variables d'environnement de l'instance de démonstration.
@@ -145,9 +245,17 @@ au démarrage du conteneur.
 
 ## Questions probables
 
-- *Combien d'utilisateurs ?* Le vertical est dimensionné pour la direction commerciale
-  et les inspecteurs régionaux. L'extension au réseau salarié et le self-service CGP
-  sont la phase 2.
+- *Combien d'utilisateurs ?* Sept rôles couvrent les deux réseaux: direction commerciale,
+  directeur régional, inspecteur, responsable d'agence, conseiller salarié, conformité,
+  partenaire CGP. Le dimensionnement réel dépend de l'ouverture ou non des sièges
+  partenaires, qui est une question de licence.
+- *Comment un conseiller salarié est-il rattaché ?* Sa fiche collaborateur est la source de
+  vérité de l'organigramme; le compte utilisateur n'en est que la projection, posée
+  automatiquement, et c'est elle que lit le cloisonnement.
+- *Peut-on cloisonner sans licence ?* Entre les deux réseaux, oui: c'est une permission
+  d'objet. À l'intérieur d'un réseau, non. Et la validation des écritures disparaît aussi,
+  donc un CGP pourrait écrire au nom d'un autre par l'API. C'est pour cela que les sièges
+  partenaires ne s'ouvrent pas avant la licence.
 - *Et notre SI de gestion ?* Le temps 8 y répond: une extraction mensuelle suffit pour
   démarrer, un flux quotidien est possible ensuite.
 - *Hébergement et réversibilité ?* Auto-hébergeable en France, code ouvert, données dans

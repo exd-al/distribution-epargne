@@ -1,14 +1,13 @@
 // Déploiement complet de l'application sur une instance Twenty.
 //
-//   yarn deploy                          # cible ENV_FILE, défaut .env.local
-//   ENV_FILE=.env.prod yarn deploy
-//   yarn deploy -- --force               # autorise les suppressions du plan
-//   yarn deploy -- --skip-rls            # instance sans licence Enterprise
+//   npm run deploy                          # cible ENV_FILE, défaut .env.local
+//   ENV_FILE=.env.prod npm run deploy
+//   npm run deploy -- --force               # autorise les suppressions du plan
 //
-// Le manifeste d'application ne transporte pas tout: la langue, le vocabulaire métier et
-// les prédicats de cloisonnement vivent en base et sont réinitialisables par une montée de
-// version du serveur. Les trois étapes sont donc enchaînées ici, et toutes idempotentes:
-// rejouer ce script ne produit ni doublon ni changement.
+// Le manifeste transporte désormais les prédicats de cloisonnement, mais toujours pas la
+// langue ni le vocabulaire métier: ce sont des métadonnées standard appartenant au
+// serveur, qu'aucun manifeste ne peut atteindre. D'où cette seconde étape, idempotente
+// comme la première: rejouer ce script ne produit ni doublon ni changement.
 //
 // Le seed et la purge n'en font volontairement pas partie: l'un écrit 50 cabinets fictifs,
 // l'autre vide le workspace. Ni l'un ni l'autre n'a sa place sur une instance de production.
@@ -25,7 +24,6 @@ const REMOTE_NAME = 'deploy';
 
 const args = process.argv.slice(2);
 const force = args.includes('--force');
-const skipRls = args.includes('--skip-rls');
 
 const requireEnv = (name: string): string => {
   const value = process.env[name];
@@ -84,14 +82,9 @@ const main = () => {
 
   run('francisation', 'npx', ['tsx', 'src/scripts/franciser.ts']);
 
-  if (skipRls) {
-    console.log(
-      '\n=== cloisonnement === ignoré (--skip-rls): les rôles restent posés, mais chaque ' +
-        'utilisateur voit toutes les lignes des objets auxquels il a accès.',
-    );
-  } else {
-    run('cloisonnement', 'npx', ['tsx', 'src/scripts/configure-rls.ts']);
-  }
+  // Le manifeste pose les prédicats sans jamais signaler qu'ils resteront inertes faute
+  // de licence. Ce contrôle est le seul endroit du déploiement qui le dit.
+  run('cloisonnement', 'npx', ['tsx', 'src/scripts/verifier-cloisonnement.ts']);
 
   console.log(
     '\n[deploy] terminé. Redémarrer le conteneur serveur si les actions du menu de commandes ' +

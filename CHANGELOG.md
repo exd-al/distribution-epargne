@@ -3,7 +3,43 @@
 Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage sémantique
 tel que défini dans [COMPATIBILITE.md](COMPATIBILITE.md).
 
-## [Non publié]
+## [0.2.0] - 2026-08-02
+
+### Ajouté — phase 2: réseau salarié et self-service CGP
+
+- **Réseau salarié**: objets `agence`, `collaborateur`, `clientFinal` et `entretien`,
+  extensions de `contrat`, `encoursMensuel` et `opportunity` par canal de distribution,
+  trois rôles (directeur régional, responsable d'agence, conseiller salarié) et leur
+  cloisonnement par région, agence ou matricule.
+- **Objectifs et rémunération variable**: objets `objectif` et `remunerationVariable`, deux
+  traitements nocturnes, un tableau de bord de performance. Le taux d'atteinte est
+  matérialisé faute de champ formule ou de rollup dans Twenty.
+- **Self-service CGP**: objets `demande`, `sollicitation` et `retrocession`, extension de
+  `habilitation` à la conformité déclarative (pièce, circuit de validation, déposant), rôle
+  Conformité, passage du rôle Partenaire CGP en écriture.
+- Deux routes publiques de dépôt (`/s/demandes-publiques`, `/s/sollicitations-publiques`)
+  protégées par un secret partagé, idempotentes par référence dérivée, et qui ne créent
+  jamais de cabinet à la réception.
+- Circuit d'instruction: affectation automatique à l'inspecteur de la région quand il est
+  identifiable sans ambiguïté, création de la convention ou de l'habilitation à la
+  validation, rejouable sans doublon.
+- Route `/s/flux-retrocessions`, suivi de SLA des sollicitations, relance de conformité
+  automatique à J-60.
+- Page autonome « Espace CGP » et quatre composants front, trois actions du menu de
+  commandes, 20 vues et deux tableaux de bord supplémentaires.
+- `npm run secret` pour poser la valeur des variables d'application `isSecret`, qui n'est
+  jamais injectée depuis le manifeste.
+- Jeu de démonstration étendu aux deux réseaux et au self-service, et `DEMO.md` porté à
+  douze temps.
+
+### Corrigé
+
+- `npm run purge` ne vidait aucun objet de la phase 2 et détruisait le tableau de bord de
+  performance avec la mise en page portée par le manifeste.
+- `conventionDistribution` et `participationCampagne` n'avaient pas de pivot
+  `partenaireUser`: les deux objets restaient visibles au-delà du cabinet rattaché.
+- Les actions du menu de commandes posées par l'application gonflaient le compteur de
+  nouveautés amont de `franciser`, qui est le canari des montées de version.
 
 ### Modifié
 

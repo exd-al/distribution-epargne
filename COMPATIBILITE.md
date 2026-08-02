@@ -6,7 +6,8 @@ et on y inscrit aussi les combinaisons qui ont échoué, avec leur symptôme.
 
 | Version app | `twenty-sdk` | Serveur testé | Date | Statut |
 |---|---|---|---|---|
-| 0.1.0 | 2.25.0 | 2.25.1 | 2026-08-01 | **KNOWN-GOOD** |
+| 0.1.0 | 2.25.0 | 2.25.1 | 2026-08-01 | Éprouvée, remplacée par 0.2.0 |
+| 0.2.0 | 2.25.0 | 2.25.1 | 2026-08-02 | **KNOWN-GOOD** |
 
 Chaque ligne KNOWN-GOOD porte un tag git: `git tag -a demo-<version serveur>`.
 

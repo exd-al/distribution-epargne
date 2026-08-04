@@ -57,6 +57,44 @@ const run = (label: string, command: string, commandArgs: string[]) => {
   }
 };
 
+// Le serveur limite les opérations de développement d'application à 30 par 30 secondes,
+// et chaque fichier du manifeste en consomme une. L'application en compte davantage, et le
+// CLI les envoie toutes en parallèle: sur une instance distante, la latence suffit à faire
+// refuser les dernières. Le compteur se vide après 60 secondes sans écriture, d'où l'attente
+// avant chaque nouvelle tentative.
+const ATTENTE_QUOTA_MS = 70_000;
+const TENTATIVES_MANIFESTE = 4;
+
+const dormir = (millisecondes: number) => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millisecondes);
+};
+
+const runAvecReprise = (
+  label: string,
+  command: string,
+  commandArgs: string[],
+) => {
+  for (let tentative = 1; ; tentative += 1) {
+    try {
+      run(label, command, commandArgs);
+
+      return;
+    } catch (error) {
+      if (tentative >= TENTATIVES_MANIFESTE) {
+        throw error;
+      }
+
+      console.log(
+        `\n[deploy] ${label}: échec, nouvelle tentative dans ${ATTENTE_QUOTA_MS / 1000} s ` +
+          `(${tentative}/${TENTATIVES_MANIFESTE - 1}). Si le message parle de "Limit reached", ` +
+          "c'est le quota d'envoi de fichiers du serveur qui se recharge.",
+      );
+
+      dormir(ATTENTE_QUOTA_MS);
+    }
+  }
+};
+
 const main = () => {
   const baseUrl = requireEnv('TWENTY_API_URL').replace(/\/$/, '');
   const apiKey = requireEnv('TWENTY_API_KEY');
@@ -78,7 +116,7 @@ const main = () => {
 
   // Sans --force, un plan comportant des suppressions attend une confirmation au clavier et
   // bloque un déploiement automatisé. C'est voulu: une suppression doit être un choix.
-  run('manifeste', 'npx', [
+  runAvecReprise('manifeste', 'npx', [
     'twenty',
     '--remote',
     remoteName,

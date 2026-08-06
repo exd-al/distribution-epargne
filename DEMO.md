@@ -15,8 +15,8 @@ réunion coûte plus cher que deux clics.
   Redémarrer le serveur ensuite: le cache des actions du menu de commandes et le nom du
   workspace ne se rafraîchissent pas à chaud.
 - **Se connecter avant** et laisser les onglets ouverts: le premier chargement est lent.
-- Deux prérequis à trancher, voir la fin de ce document: licence Enterprise pour le
-  cloisonnement, clé de modèle IA pour l'agent.
+- Un prérequis reste à trancher, voir la fin de ce document: la licence Enterprise pour le
+  cloisonnement ligne à ligne.
 - Ouvrir un terminal sur le dossier de l'application pour les temps 8 et 11.
 - Pour le temps 11, poser le secret du formulaire public une fois pour toutes:
   `npm run secret -- SECRET_FORMULAIRE_PUBLIC 'valeur-de-demo'`. Sans lui la route refuse
@@ -93,8 +93,8 @@ risque sur la relation, prochaine action avec échéance.
 Enchaîner sur une préparation de rendez-vous: « prépare-moi le point avec Groupe Avenir 41 ».
 L'agent lit la tendance de collecte, les produits absents et l'historique des visites.
 
-**Prérequis:** l'instance de démonstration n'a pas de clé de modèle IA configurée.
-À faire avant la réunion, sinon retirer ce temps.
+**Prérequis:** une clé de fournisseur de modèles sur le serveur, et un modèle choisi dans
+Paramètres > IA. C'est posé sur l'instance de démonstration.
 
 ## 6. La conformité (2 min)
 
@@ -235,8 +235,10 @@ ne demandera qu'une clé, aucune migration de données.
 jamais injectée depuis le manifeste: elle se pose par instance avec `npm run secret`. Sans
 elle, le temps 11 échoue en `non_autorise`. Le défaut est fermé, c'est voulu.
 
-**Clé de modèle IA.** L'agent (temps 5) exige un modèle configuré sur le serveur.
-À prévoir dans les variables d'environnement de l'instance de démonstration.
+**Clé de modèle IA.** L'agent (temps 5) exige une clé de fournisseur dans les variables
+d'environnement du serveur et du worker, puis un modèle sélectionné dans Paramètres > IA.
+Attention: une valeur posée depuis le panneau d'administration est stockée en base et prend
+le pas sur la variable d'environnement.
 
 **Locale du serveur.** Les libellés de dates des graphiques sont formatés avec la
 locale du processus serveur, pas celle de l'utilisateur. Sans `LC_ALL=fr-FR` sur le
